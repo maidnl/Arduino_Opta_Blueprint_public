@@ -154,8 +154,17 @@ uint8_t *Module::txPrt() { return tx_buffer; }
 void Module::reset() {
 
   if (Module::expWire != nullptr) {
+    #ifdef ARDUINO_ARDUINO_NANO33BLE
+    /* Change for Cellular expansion: end() does "block" the I2C bus until a 
+       begin() is called. So the I2C is initialized with an address that is 
+       completely outside the range of addresses used by Opta Blue Print.
+       This allow the bus to work properly and do not interfere with the  */
+    Module::expWire->begin(OPTA_CONTROLLER_OUTSIDE_RANGE_ADDRESS);
+    #else
     Module::expWire->end();
+    #endif
   }
+
   #ifdef USE_CONFIRM_RX_MESSAGE
   confirm_address_reception = false;
   #endif

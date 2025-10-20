@@ -193,6 +193,8 @@ private:
   bool is_detect_low();
 
   CommErr_f failed_i2c_comm;
+
+  bool wire_initialized = false;
 };
 
 extern Controller OptaController;

@@ -326,6 +326,8 @@ void Controller::begin() {
   Wire.begin();
   Wire.setClock(400000);
 
+  wire_initialized = true;
+
   _send(OPTA_CONTROLLER_FIRST_AVAILABLE_ADDRESS, msg_opta_reset(), 0);
   delay(OPTA_CONTROLLER_SETUP_INIT_DELAY);
   checkForExpansions();
@@ -465,6 +467,12 @@ void Controller::updateAnalogs(uint8_t device) { updateAnalogsIn(device); }
 /* function to be called periodically to update all the data to and from
    expansions */
 void Controller::update() {
+
+  if(!wire_initialized) {
+    wire_initialized = true;
+    Wire.begin();
+    Wire.setClock(400000);
+  }
 
 #if defined DEBUG_SERIAL
   static unsigned long int start_debug = millis();

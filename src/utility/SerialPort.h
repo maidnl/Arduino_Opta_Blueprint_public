@@ -26,7 +26,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ///////////////////////////////////////////////////////////////////////////////
-#if defined(ARDUINO_OPTA) || defined(OPTA_PINS)
+#if defined(ARDUINO_OPTA) || defined(OPTA_PINS) || defined(ARDUINO_MEZZA)
 
 #ifndef _SERIALPORT_H
 #define _SERIALPORT_H

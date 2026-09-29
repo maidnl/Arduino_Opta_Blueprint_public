@@ -11,7 +11,7 @@
    NOTES:                                                                     */
 /* -------------------------------------------------------------------------- */
 
-#if defined(ARDUINO_OPTA) || defined(OPTA_PINS)
+#if defined(ARDUINO_OPTA) || defined(OPTA_PINS) || defined(ARDUINO_MEZZA)
 #include "DigitalExpansion.h"
 namespace Opta {
 

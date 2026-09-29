@@ -11,7 +11,7 @@
                 at http://mozilla.org/MPL/2.0/.
    NOTES:                                                                     */
 /* -------------------------------------------------------------------------- */
-#if defined(ARDUINO_OPTA) || defined(OPTA_PINS)
+#if defined(ARDUINO_OPTA) || defined(OPTA_PINS) || defined(ARDUINO_MEZZA)
 #include "OptaBlue.h"
 #include "OptaBluePrintCfg.h"
 #include "OptaBlueProtocol.h"

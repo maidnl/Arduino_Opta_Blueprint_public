@@ -17,8 +17,12 @@
 #ifndef ARDUINO_ARCH_ZEPHYR
 #define OPTA_CONTROLLER_DETECT_PIN PG_8
 #else
+#ifdef ARDUINO_MEZZA
+#define OPTA_CONTROLLER_DETECT_PIN 14
+#else
 #define OPTA_CONTROLLER_DETECT_PIN 20
-#endif 
+#endif
+#endif
 /* the maximum number of opta expansion that can be attached */
 /* initial delay once the reset command has been sent, it waits for all Modules
  * to perform its own initialization */
@@ -72,10 +76,10 @@
 
 // #define DEBUG_MSG_FUNCTION_CONTROLLER
 
-// #define DEBUG_MSG_PARSE_ADDRESS_AND_TYPE
+#define DEBUG_MSG_PARSE_ADDRESS_AND_TYPE
 
 // #define DEBUG_CONTROLLER_PRINT_DEVICES
-
-// #define DEBUG_ASSIGN_ADDRESS_CONTROLLER
+#define DEBUG_SERIAL
+#define DEBUG_ASSIGN_ADDRESS_CONTROLLER
 
 #endif

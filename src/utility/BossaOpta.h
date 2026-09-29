@@ -13,7 +13,7 @@
 
 #ifndef BOSSAOPTA_INCLUDED
 #define BOSSAOPTA_INCLUDED
-#if defined(ARDUINO_OPTA) || defined(OPTA_PINS)
+#if defined(ARDUINO_OPTA) || defined(OPTA_PINS) || defined(ARDUINO_MEZZA)
 #include "OptaController.h"
 #include <stdint.h>
 #include <string>

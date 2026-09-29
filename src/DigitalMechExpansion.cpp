@@ -10,7 +10,7 @@
                 at http://mozilla.org/MPL/2.0/.
    NOTES:                                                                     */
 /* -------------------------------------------------------------------------- */
-#if defined(ARDUINO_OPTA) || defined(OPTA_PINS)
+#if defined(ARDUINO_OPTA) || defined(OPTA_PINS) || defined(ARDUINO_MEZZA)
 #include "DigitalMechExpansion.h"
 namespace Opta {
 DigitalMechExpansion::DigitalMechExpansion() {}

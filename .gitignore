@@ -1,3 +1,11 @@
+firmwares/TestLog/
+load.sh
+build-mezza-in-MAIN/
+build-mezza-in-SUB/
+compile.sh
+dfu.sh
+compile-main.sh
+compile-sub.sh
 examples/OptaController/updateExpansionFw/__fwUpdateAnalog.h
 examples/OptaController/updateExpansionFw/__fwUpdateDigital.h
 examples/OptaController/updateExpansionFwForce/

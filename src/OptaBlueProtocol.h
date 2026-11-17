@@ -32,4 +32,11 @@
 #define BP_ANS_GET 0x03
 #define BP_ANS_SET 0x04
 
+/* Answer sequence sent back when a received message, while structurally
+ * valid, is not recognized/handled (see Protocol.md). This mirrors the
+ * nack_answer[] bytes used in OptaBlueModule.cpp. */
+#define BP_NACK_ANSWER_LEN 0x02
+#define BP_NACK_BYTE_0 0xFA
+#define BP_NACK_BYTE_1 0xFE
+
 #endif

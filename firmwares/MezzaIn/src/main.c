@@ -58,6 +58,7 @@ int main(void) {
       led = 0;
 
     spi_tx();
+    i2c_mng_process();
 
     k_msleep(1000);
   }

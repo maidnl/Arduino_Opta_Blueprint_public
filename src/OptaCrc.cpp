@@ -61,3 +61,14 @@ bool OptaCrc8::verify(uint8_t rxCrc, const uint8_t *pdata, size_t nbytes) {
   uint8_t crc = calc(pdata, nbytes, 0);
   return (rxCrc == crc);
 }
+
+/* -------------------------------------------------------------------------- */
+/* C-callable wrappers, see OptaCrc.h */
+/* -------------------------------------------------------------------------- */
+extern "C" uint8_t crc8_calc(const uint8_t *pdata, size_t nbytes, uint8_t crc) {
+  return OptaCrc8::calc(pdata, nbytes, crc);
+}
+
+extern "C" bool crc8_verify(uint8_t rxCrc, const uint8_t *pdata, size_t nbytes) {
+  return OptaCrc8::verify(rxCrc, pdata, nbytes);
+}

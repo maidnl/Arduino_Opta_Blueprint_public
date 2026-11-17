@@ -8,4 +8,11 @@ bool i2c_setup();
 bool i2c_start(uint8_t address);
 bool i2c_stop();
 
+/* Must be called periodically from thread context (e.g. the main loop).
+ * I2C target callbacks run from the I2C driver's ISR, where it is not safe
+ * to call i2c_target_unregister()/i2c_target_register() (they block on a
+ * semaphore, see the SET I2C ADDRESS handler in i2c-mng.c): this function
+ * applies any address change requested via a SET I2C ADDRESS message. */
+void i2c_mng_process();
+
 #endif

@@ -2,22 +2,95 @@
 #include <stdint.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 
 #include "OptaBluePrintCfg.h"
+#include "OptaBlueProtocol.h"
+#include "OptaModuleProtocol.h"
+#include "i2c-mng.h"
+#include "protocol-mng.h"
 
-#define BUFFER_SIZE 256
+LOG_MODULE_REGISTER(i2c_mng);
 
 static const struct device *i2c_dev = DEVICE_DT_GET(DT_NODELABEL(i2c1));
 
 static uint8_t rx_buffer[OPTA_I2C_BUFFER_DIM];
 static uint8_t tx_buffer[OPTA_I2C_BUFFER_DIM];
-static uint32_t buffer_idx = 0;
+static uint32_t rx_idx;
+static uint32_t tx_idx;
+static uint8_t tx_len;
+/* Set once the write phase of a transaction has been handed off to
+ * bp_protocol_dispatch(), to avoid dispatching it twice (both
+ * target_read_requested() and target_stop() may run it, see do_dispatch()). */
+static bool dispatched;
+
+/* Current I2C address this device answers to. This is the value reported by
+ * the GET I2C ADDRESS AND TYPE message. */
+static uint8_t current_address = OPTA_DEFAULT_SLAVE_I2C_ADDRESS;
+
+/* Address change requested via a SET I2C ADDRESS message, applied from
+ * i2c_mng_process() (thread context), see the comment in i2c-mng.h. */
+static volatile bool address_change_pending;
+static uint8_t pending_address;
+
+/* -------------------------------------------------------------------------- */
+/* Blueprint protocol message handlers                                        */
+/* -------------------------------------------------------------------------- */
+
+/* SET I2C ADDRESS: no answer is sent back, the address change itself is
+ * deferred to i2c_mng_process(), see i2c-mng.h. */
+static int handle_set_address(const uint8_t *rx, uint8_t *ans_payload) {
+  ARG_UNUSED(ans_payload);
+  pending_address = rx[BP_PAYLOAD_START_POS];
+  address_change_pending = true;
+  return 0;
+}
+
+/* GET I2C ADDRESS AND TYPE */
+static int handle_get_address_and_type(const uint8_t *rx, uint8_t *ans_payload) {
+  ARG_UNUSED(rx);
+  ans_payload[0] = current_address;
+  /* MezzaIn has no officially pre-assigned expansion type (see
+   * AboutCustomExpansionType.md): a custom type would normally be assigned
+   * dynamically by the controller via a product-name registration handshake
+   * (GET PRODUCT TYPE message), which is not implemented yet. Report the
+   * same placeholder value used by the legacy Module class in the meantime. */
+  ans_payload[1] = OPTA_CONTROLLER_CUSTOM_MIN_TYPE;
+  return ANS_LEN_ADDRESS_AND_TYPE;
+}
+
+/* -------------------------------------------------------------------------- */
+/* I2C target callbacks                                                       */
+/* -------------------------------------------------------------------------- */
+
+/* Dispatch the message currently in rx_buffer (if not already done for this
+ * transaction) and prepare tx_buffer/tx_len with the answer, or the NACK
+ * sequence if the message could not be handled. Called from the I2C ISR. */
+static void do_dispatch(void) {
+  if (dispatched) {
+    return;
+  }
+  dispatched = true;
+
+  int ans_len = bp_protocol_dispatch(rx_buffer, (uint8_t)rx_idx, tx_buffer);
+
+  if (ans_len < 0) {
+    tx_buffer[0] = BP_NACK_BYTE_0;
+    tx_buffer[1] = BP_NACK_BYTE_1;
+    tx_len = BP_NACK_ANSWER_LEN;
+  } else {
+    tx_len = (uint8_t)ans_len;
+  }
+  tx_idx = 0;
+}
 
 /*
  * Master writing
  */
 static int target_write_requested(struct i2c_target_config *config) {
-  buffer_idx = 0;
+  ARG_UNUSED(config);
+  rx_idx = 0;
+  dispatched = false;
   return 0;
 }
 
@@ -27,7 +100,9 @@ static int target_write_requested(struct i2c_target_config *config) {
  */
 static int target_write_received(struct i2c_target_config *config,
                                  uint8_t val) {
-  if (buffer_idx < BUFFER_SIZE) {
+  ARG_UNUSED(config);
+  if (rx_idx < OPTA_I2C_BUFFER_DIM) {
+    rx_buffer[rx_idx++] = val;
   }
   return 0; /* Return 0 to ACK the byte, or negative error to NACK */
 }
@@ -35,10 +110,15 @@ static int target_write_received(struct i2c_target_config *config,
 /*
  * 3. Read Requested: The controller wants to read data.
  * Provide the first byte to be sent back.
+ * For GET messages the controller issues a repeated-START (no STOP) between
+ * the write and read phases, so the message must be dispatched here (it is
+ * too late to wait for target_stop(), which only runs after the read).
  */
 static int target_read_requested(struct i2c_target_config *config,
                                  uint8_t *val) {
-  buffer_idx = 0;
+  ARG_UNUSED(config);
+  do_dispatch();
+  *val = (tx_idx < tx_len) ? tx_buffer[tx_idx++] : 0xFF;
   return 0;
 }
 
@@ -48,19 +128,19 @@ static int target_read_requested(struct i2c_target_config *config,
  */
 static int target_read_processed(struct i2c_target_config *config,
                                  uint8_t *val) {
-  if (buffer_idx < BUFFER_SIZE) {
-  } else {
-    *val = 0xFF; /* Send dummy data if out of bounds */
-  }
+  ARG_UNUSED(config);
+  *val = (tx_idx < tx_len) ? tx_buffer[tx_idx++] : 0xFF;
   return 0;
 }
 
 /*
  * 5. Stop: The controller sent a STOP or RESTART condition.
- * Used to finalize the transaction or signal a worker thread.
+ * For SET messages (no answer, no read phase) this is where the message
+ * must be dispatched, since target_read_requested() never runs.
  */
 static int target_stop(struct i2c_target_config *config) {
-  /* Example: k_work_submit(&process_i2c_data_work); */
+  ARG_UNUSED(config);
+  do_dispatch();
   return 0;
 }
 
@@ -82,7 +162,18 @@ bool i2c_setup() {
   if (!device_is_ready(i2c_dev)) {
     return false;
   }
-  return true;
+
+  if (!bp_protocol_register(BP_CMD_SET, ARG_ADDRESS, LEN_ADDRESS, 0,
+                             handle_set_address)) {
+    return false;
+  }
+  if (!bp_protocol_register(BP_CMD_GET, ARG_ADDRESS_AND_TYPE,
+                             LEN_ADDRESS_AND_TYPE, BP_ANS_GET,
+                             handle_get_address_and_type)) {
+    return false;
+  }
+
+  return i2c_start(current_address);
 }
 
 bool i2c_start(uint8_t address) {
@@ -93,6 +184,7 @@ bool i2c_start(uint8_t address) {
   if (ret != 0) {
     return false;
   }
+  current_address = address;
   return true;
 }
 
@@ -102,4 +194,17 @@ bool i2c_stop() {
     return false;
   }
   return true;
+}
+
+void i2c_mng_process() {
+  if (!address_change_pending) {
+    return;
+  }
+  address_change_pending = false;
+
+  uint8_t new_address = pending_address;
+
+  if (!i2c_stop() || !i2c_start(new_address)) {
+    LOG_ERR("failed to apply new I2C address 0x%02x", new_address);
+  }
 }

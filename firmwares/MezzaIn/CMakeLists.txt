@@ -10,3 +10,7 @@ file(GLOB SRC_FILES CONFIGURE_DEPENDS
     "../Common/*.c" 
 )
 target_sources(app PRIVATE ${SRC_FILES})
+
+# Reuse the real CRC8 implementation shared with the legacy Arduino
+# Opta Controller/Expansion code instead of re-implementing it.
+target_sources(app PRIVATE "../../src/OptaCrc.cpp")

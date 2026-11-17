@@ -60,6 +60,41 @@ static int handle_get_address_and_type(const uint8_t *rx, uint8_t *ans_payload) 
 }
 
 /* -------------------------------------------------------------------------- */
+/* Blueprint protocol flash tables                                            */
+/* -------------------------------------------------------------------------- */
+
+/* One entry per distinct callback (see bp_msg_fn in protocol-mng.h). */
+enum {
+  FN_SET_ADDRESS,
+  FN_GET_ADDRESS_AND_TYPE,
+};
+
+const bp_msg_fn bp_fn_table[] = {
+    [FN_SET_ADDRESS] = handle_set_address,
+    [FN_GET_ADDRESS_AND_TYPE] = handle_get_address_and_type,
+};
+const uint8_t bp_fn_table_size = sizeof(bp_fn_table) / sizeof(bp_fn_table[0]);
+
+/* One entry per distinct answer. */
+enum {
+  ANS_GET_ADDRESS_AND_TYPE,
+};
+
+const struct bp_ans_entry bp_ans_table[] = {
+    [ANS_GET_ADDRESS_AND_TYPE] = {BP_ANS_GET, ANS_ARG_ADDRESS_AND_TYPE,
+                                  ANS_LEN_ADDRESS_AND_TYPE},
+};
+const uint8_t bp_ans_table_size = sizeof(bp_ans_table) / sizeof(bp_ans_table[0]);
+
+/* One entry per message this firmware understands. */
+const struct bp_rx_entry bp_rx_table[] = {
+    {BP_CMD_SET, ARG_ADDRESS, LEN_ADDRESS, BP_NO_ANSWER, FN_SET_ADDRESS},
+    {BP_CMD_GET, ARG_ADDRESS_AND_TYPE, LEN_ADDRESS_AND_TYPE,
+     ANS_GET_ADDRESS_AND_TYPE, FN_GET_ADDRESS_AND_TYPE},
+};
+const uint8_t bp_rx_table_size = sizeof(bp_rx_table) / sizeof(bp_rx_table[0]);
+
+/* -------------------------------------------------------------------------- */
 /* I2C target callbacks                                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -160,16 +195,6 @@ static struct i2c_target_config target_config = {
 
 bool i2c_setup() {
   if (!device_is_ready(i2c_dev)) {
-    return false;
-  }
-
-  if (!bp_protocol_register(BP_CMD_SET, ARG_ADDRESS, LEN_ADDRESS, 0,
-                             handle_set_address)) {
-    return false;
-  }
-  if (!bp_protocol_register(BP_CMD_GET, ARG_ADDRESS_AND_TYPE,
-                             LEN_ADDRESS_AND_TYPE, BP_ANS_GET,
-                             handle_get_address_and_type)) {
     return false;
   }
 

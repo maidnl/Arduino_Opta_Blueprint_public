@@ -10,53 +10,10 @@
 #include "protocol-mng.h"
 
 #include <stddef.h>
-#include <string.h>
 
 #include "OptaBluePrintCfg.h"
 #include "OptaBlueProtocol.h"
 #include "OptaCrc.h"
-
-#define BP_MAX_REGISTERED_MSG 16
-
-struct bp_msg_entry {
-  uint8_t cmd;
-  uint8_t arg;
-  uint8_t len;
-  uint8_t ans_cmd;
-  bp_msg_handler_t handler;
-  bool used;
-};
-
-static struct bp_msg_entry registry[BP_MAX_REGISTERED_MSG];
-
-/* ___________________________________________________________bp_protocol_register() */
-bool bp_protocol_register(uint8_t cmd, uint8_t arg, uint8_t len, uint8_t ans_cmd,
-                           bp_msg_handler_t handler) {
-  if (handler == NULL) {
-    return false;
-  }
-
-  for (int i = 0; i < BP_MAX_REGISTERED_MSG; i++) {
-    if (registry[i].used && registry[i].cmd == cmd && registry[i].arg == arg) {
-      /* already registered */
-      return false;
-    }
-  }
-
-  for (int i = 0; i < BP_MAX_REGISTERED_MSG; i++) {
-    if (!registry[i].used) {
-      registry[i].cmd = cmd;
-      registry[i].arg = arg;
-      registry[i].len = len;
-      registry[i].ans_cmd = ans_cmd;
-      registry[i].handler = handler;
-      registry[i].used = true;
-      return true;
-    }
-  }
-
-  return false; /* table full */
-}
 
 /* ___________________________________________________________bp_protocol_dispatch() */
 int bp_protocol_dispatch(const uint8_t *rx_buffer, uint8_t rx_len, uint8_t *tx_buffer) {
@@ -67,7 +24,7 @@ int bp_protocol_dispatch(const uint8_t *rx_buffer, uint8_t rx_len, uint8_t *tx_b
   uint8_t cmd = rx_buffer[BP_CMD_POS];
   uint8_t arg = rx_buffer[BP_ARG_POS];
   uint8_t len = rx_buffer[BP_LEN_POS];
-  uint8_t msg_len = len + BP_HEADER_DIM; /* header + payload, no CRC */
+  uint8_t msg_len = (uint8_t)(len + BP_HEADER_DIM); /* header + payload */
 
 #ifdef BP_USE_CRC
   if (rx_len < (uint8_t)(msg_len + 1)) {
@@ -82,39 +39,54 @@ int bp_protocol_dispatch(const uint8_t *rx_buffer, uint8_t rx_len, uint8_t *tx_b
   }
 #endif
 
-  for (int i = 0; i < BP_MAX_REGISTERED_MSG; i++) {
-    if (!registry[i].used || registry[i].cmd != cmd || registry[i].arg != arg ||
-        registry[i].len != len) {
+  for (uint8_t i = 0; i < bp_rx_table_size; i++) {
+    const struct bp_rx_entry *rx = &bp_rx_table[i];
+    if (rx->cmd != cmd || rx->arg != arg || rx->len != len) {
       continue;
     }
 
-    uint8_t ans_payload[OPTA_I2C_BUFFER_DIM];
-    int ans_len = registry[i].handler(rx_buffer, ans_payload);
+    uint8_t payload_len = 0;
 
-    if (ans_len < 0) {
-      return -1;
+    if (rx->fn_idx != BP_NO_FN) {
+      if (rx->fn_idx < 0 || (uint8_t)rx->fn_idx >= bp_fn_table_size ||
+          bp_fn_table[rx->fn_idx] == NULL) {
+        return -1; /* misconfigured table */
+      }
+
+      int rv = bp_fn_table[rx->fn_idx](rx_buffer, &tx_buffer[BP_PAYLOAD_START_POS]);
+      if (rv < 0) {
+        return -1; /* matched but payload rejected */
+      }
+      payload_len = (uint8_t)rv;
     }
 
-    if (registry[i].ans_cmd == 0) {
-      return 0; /* handled, no answer expected (e.g. SET I2C ADDRESS) */
+    if (rx->ans_idx == BP_NO_ANSWER) {
+      return 0; /* handled, no answer expected */
     }
 
-    uint8_t total = (uint8_t)(BP_PAYLOAD_START_POS + ans_len);
-
-    tx_buffer[BP_CMD_POS] = registry[i].ans_cmd;
-    tx_buffer[BP_ARG_POS] = arg;
-    tx_buffer[BP_LEN_POS] = (uint8_t)ans_len;
-    if (ans_len > 0) {
-      memcpy(&tx_buffer[BP_PAYLOAD_START_POS], ans_payload, (size_t)ans_len);
+    if (rx->ans_idx < 0 || (uint8_t)rx->ans_idx >= bp_ans_table_size) {
+      return -1; /* misconfigured table */
     }
+
+    const struct bp_ans_entry *ans = &bp_ans_table[rx->ans_idx];
+
+    if (rx->fn_idx == BP_NO_FN) {
+      payload_len = ans->ans_len; /* fixed/constant answer, nothing to run */
+    }
+
+    tx_buffer[BP_CMD_POS] = ans->ans_cmd;
+    tx_buffer[BP_ARG_POS] = ans->ans_arg;
+    tx_buffer[BP_LEN_POS] = payload_len;
+
+    uint8_t total = (uint8_t)(BP_PAYLOAD_START_POS + payload_len);
 
 #ifdef BP_USE_CRC
     tx_buffer[total] = crc8_calc(tx_buffer, total, 0);
-    total += 1;
+    total = (uint8_t)(total + 1);
 #endif
 
     return total;
   }
 
-  return -1; /* no matching handler registered */
+  return -1; /* no matching row: unrecognized message */
 }

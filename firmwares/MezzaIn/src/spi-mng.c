@@ -1,6 +1,11 @@
 #include "spi-mng.h"
 
+#include <string.h>
+
 LOG_MODULE_REGISTER(spi_controller_node, LOG_LEVEL_INF);
+
+BUILD_ASSERT(SPI_BUFFER_SIZE >= SPI_MNG_NUM_MEASUREMENTS * sizeof(uint32_t),
+             "SPI buffer too small to hold the measurement array");
 
 /* 1. Configure the SPI mode for Controller */
 static const struct spi_config spi_cfg = {
@@ -14,6 +19,8 @@ static const struct spi_config spi_cfg = {
 
 static uint8_t tx_buffer[SPI_BUFFER_SIZE] = "Ping Peripheral!";
 static uint8_t rx_buffer[SPI_BUFFER_SIZE];
+
+uint32_t current_measurement_raw[SPI_MNG_NUM_MEASUREMENTS];
 
 const struct device *spi_dev = DEVICE_DT_GET(DT_NODELABEL(spi2));
 
@@ -37,6 +44,10 @@ bool spi_tx() {
 
   if (ret == 0) {
     LOG_INF("Transfer complete. Received: %s", rx_buffer);
+
+    /* The first SPI_MNG_NUM_MEASUREMENTS words of the reply are the ADC
+     * measurements sent by MezzaInSub. */
+    memcpy(current_measurement_raw, rx_buffer, sizeof(current_measurement_raw));
   } else {
     rv = false;
     LOG_ERR("SPI transceive error: %d", ret);

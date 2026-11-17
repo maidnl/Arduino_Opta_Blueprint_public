@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "adc-mng.h"
 #include "spi-target-mng.h"
 #include <stdio.h>
 #include <zephyr/drivers/gpio.h>
@@ -33,17 +34,31 @@ int main(void) {
     return 0;
   }
 
+  if (!adc_mng_setup()) {
+    return 0;
+  }
+
   spi_target_setup();
 
-  while (1) {
-    ret = gpio_pin_toggle_dt(&led);
-    if (ret < 0) {
-      return 0;
-    }
+  int64_t last_toggle = k_uptime_get();
 
-    led_state = !led_state;
-    printf("LED state: %s\n", led_state ? "ON" : "OFF");
-    k_msleep(SLEEP_TIME_MS);
+  while (1) {
+    /* Continuously refresh the good/not-good state of every channel; the
+     * ADC values themselves are acquired independently, in hardware, by
+     * the acquisition thread started in adc_mng_setup(). */
+    adc_mng_poll_good_signals();
+
+    int64_t now = k_uptime_get();
+    if ((now - last_toggle) >= SLEEP_TIME_MS) {
+      ret = gpio_pin_toggle_dt(&led);
+      if (ret < 0) {
+        return 0;
+      }
+
+      led_state = !led_state;
+      printf("LED state: %s\n", led_state ? "ON" : "OFF");
+      last_toggle = now;
+    }
   }
   return 0;
 }

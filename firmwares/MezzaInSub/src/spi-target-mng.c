@@ -1,5 +1,7 @@
 #include "spi-target-mng.h"
+#include "adc-mng.h"
 #include <stdint.h>
+#include <string.h>
 
 LOG_MODULE_REGISTER(spi_target_node, LOG_LEVEL_INF);
 
@@ -23,8 +25,21 @@ static const struct spi_config spi_cfg = {
     .peripheral = 0, /* Replaces the deprecated .slave field */
 };
 
-static uint8_t tx_data[SPI_BUFFER_SIZE] = "Hello controller";
+BUILD_ASSERT(SPI_BUFFER_SIZE >= ADC_MNG_NUM_CHANNELS * sizeof(uint32_t),
+             "SPI buffer too small to hold the measurement array");
+
+static uint8_t tx_data[SPI_BUFFER_SIZE] = {0};
 static uint8_t rx_data[SPI_BUFFER_SIZE] = {0};
+
+/* Fetches the latest complete measurement set (double-buffered, so this is
+ * safe even while a new measurement is being acquired) and places it at
+ * the front of the reply sent on the next SPI transaction. */
+static void spi_fill_reply_with_measurements(void) {
+  uint32_t snapshot[ADC_MNG_NUM_CHANNELS];
+
+  adc_mng_get_snapshot(snapshot);
+  memcpy(tx_data, snapshot, sizeof(snapshot));
+}
 
 static const struct spi_buf tx_buf = {.buf = tx_data, .len = SPI_BUFFER_SIZE};
 static const struct spi_buf rx_buf = {.buf = rx_data, .len = SPI_BUFFER_SIZE};
@@ -42,13 +57,7 @@ static void spi_transfer_cb(const struct device *dev, int result,
     /* Update the reply content before re-arming, so the next transfer
      * sends it (updating it after arming would make the reply lag by one
      * transaction). */
-    static uint8_t i = 0;
-
-    tx_data[0] = 'A';
-    tx_data[1] = 'B';
-    tx_data[2] = 'C';
-    tx_data[3] = i;
-    i++;
+    spi_fill_reply_with_measurements();
 
     /* Re-arm the SPI peripheral to listen for the next transaction */
     int err = spi_transceive_cb(dev, &spi_cfg, &tx_bufs, &rx_bufs,
@@ -72,6 +81,10 @@ bool spi_target_setup(void) {
   }
 
   LOG_INF("Starting SPI Peripheral non-blocking listener...");
+
+  /* Populate the reply with the first available measurement set before
+   * arming the very first transaction. */
+  spi_fill_reply_with_measurements();
 
   /* Arm the DMA controller for the very first transaction */
   int err = spi_transceive_cb(spi_ctrl, &spi_cfg, &tx_bufs, &rx_bufs,

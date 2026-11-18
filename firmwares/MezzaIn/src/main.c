@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "adc-mng.h"
 #include "i2c-mng.h"
 #include "led.h"
 #include "spi-mng.h"
@@ -16,6 +17,7 @@ LOG_MODULE_REGISTER(mezza_in);
 #define ERR_LED_INITIALIZATION (1 << 0)
 #define ERR_I2C_INITIALIZATION (1 << 1)
 #define ERR_SPI_INITIALIZATION (1 << 2)
+#define ERR_ADC_INITIALIZATION (1 << 3)
 
 /* __________________________________________________________________setup() */
 uint32_t setup() {
@@ -31,6 +33,10 @@ uint32_t setup() {
 
   if (!spi_setup()) {
     rv |= ERR_I2C_INITIALIZATION;
+  }
+
+  if (!adc_mng_setup()) {
+    rv |= ERR_ADC_INITIALIZATION;
   }
 
   return rv;

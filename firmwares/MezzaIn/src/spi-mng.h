@@ -15,13 +15,16 @@
  * ADC_MNG_NUM_CHANNELS on the MezzaInSub side. */
 #define SPI_MNG_NUM_MEASUREMENTS 8
 
-/* Latest raw measurement set received from MezzaInSub over SPI: each word
- * carries the 12-bit ADC sample in its lower bits and the "good" signal
- * state in its most significant bit (see MezzaInSub's ADC_MNG_GOOD_BIT).
- * Updated at the end of every successful spi_tx() call. */
-extern uint32_t current_measurement_raw[SPI_MNG_NUM_MEASUREMENTS];
-
 bool spi_setup();
 bool spi_tx();
+
+/* Copies the latest raw measurement set received from MezzaInSub over SPI
+ * (updated at the end of every successful spi_tx() call) into
+ * out[SPI_MNG_NUM_MEASUREMENTS]. Each word carries the 12-bit ADC sample in
+ * its lower bits and the "good" signal state in its most significant bit
+ * (see MezzaInSub's ADC_MNG_GOOD_BIT). Can be called safely at any time,
+ * including while spi_tx() is updating the measurements, e.g. so that the
+ * I2C side can safely read a consistent copy to send out. */
+void spi_mng_get_snapshot(uint32_t out[SPI_MNG_NUM_MEASUREMENTS]);
 
 #endif

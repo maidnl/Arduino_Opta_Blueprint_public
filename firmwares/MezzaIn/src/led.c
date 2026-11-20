@@ -1,5 +1,13 @@
+/* the module handles all the LEDs present on Arduino Mezza In both the
+ * charlieplexed ones and the the 3 relate to RGB LED */
+
 #include "led.h"
+#include "zephyr/drivers/gpio.h"
 static bool leds_active[NUM_OF_LEDS] = {false};
+
+#define LED_BLUE DT_ALIAS(status_led_blue)
+#define LED_RED DT_ALIAS(status_led_red)
+#define LED_GREEN DT_ALIAS(status_led_green)
 
 #define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
 
@@ -8,6 +16,10 @@ static const struct gpio_dt_spec led_rows[4] = {
     GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE, led_row2_gpios),
     GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE, led_row3_gpios),
     GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE, led_row4_gpios)};
+
+static const struct gpio_dt_spec led_red = GPIO_DT_SPEC_GET(LED_RED, gpios);
+static const struct gpio_dt_spec led_green = GPIO_DT_SPEC_GET(LED_GREEN, gpios);
+static const struct gpio_dt_spec led_blue = GPIO_DT_SPEC_GET(LED_BLUE, gpios);
 
 struct charlie_map {
   uint8_t high_row;
@@ -46,13 +58,36 @@ static void charlieplex_show_led(int led_idx) {
   }
 }
 
-bool leds_ready() {
+bool leds_setup() {
   for (int i = 0; i < 4; i++) {
     if (!gpio_is_ready_dt(&led_rows[i])) {
       return false;
     }
   }
+
+  if (!gpio_is_ready_dt(&led_blue) || !gpio_is_ready_dt(&led_green) ||
+      !gpio_is_ready_dt(&led_red)) {
+    return false;
+  }
   return true;
+}
+
+void led_status(LED_COLOR_t c) {
+  if (c == LED_STATUS_RED) {
+    gpio_pin_set_dt(&led_red, 1);
+    gpio_pin_set_dt(&led_blue, 0);
+    gpio_pin_set_dt(&led_green, 0);
+
+  } else if (c == LED_STATUS_GREEN) {
+    gpio_pin_set_dt(&led_red, 0);
+    gpio_pin_set_dt(&led_blue, 0);
+    gpio_pin_set_dt(&led_green, 1);
+
+  } else if (c == LED_STATUS_BLUE) {
+    gpio_pin_set_dt(&led_red, 0);
+    gpio_pin_set_dt(&led_blue, 1);
+    gpio_pin_set_dt(&led_green, 0);
+  }
 }
 
 void leds_loop() {

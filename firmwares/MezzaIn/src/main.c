@@ -23,7 +23,7 @@ LOG_MODULE_REGISTER(mezza_in);
 uint32_t setup() {
   uint32_t rv = 0;
 
-  if (!leds_ready()) {
+  if (!leds_setup()) {
     rv |= ERR_LED_INITIALIZATION;
   }
 

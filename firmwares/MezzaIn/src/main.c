@@ -19,7 +19,8 @@ LOG_MODULE_REGISTER(mezza_in);
 #define ERR_SPI_INITIALIZATION (1 << 2)
 #define ERR_ADC_INITIALIZATION (1 << 3)
 
-int err_setup = 0;
+static int err_setup = 0;
+static bool i2c_reset_requested = false;
 
 /* __________________________________________________________________setup() */
 uint32_t setup() {
@@ -62,12 +63,27 @@ void reset_address_st() {
   LOG_INF("i2c address default value");
 }
 
-void handle_i2c_address_change() {}
+void handle_i2c_address_change() {
+  /* change the address if requested */
+  i2c_mng_process();
+
+  if (!i2c_address_assigned()) {
+    led_status_ready_for_address();
+  } else {
+    led_status_has_address();
+  }
+
+  if (is_detect_out_low() || is_detect_in_low()) {
+    i2c_reset_requested = true;
+  }
+}
 
 /* ___________________________________________________________________main()
  */
 int main(void) {
   err_setup = setup();
+
+  reset_address_st();
 
   leds_start_thread();
 
@@ -85,9 +101,13 @@ int main(void) {
       led = 0;
 
     spi_tx();
-    i2c_mng_process();
+    handle_i2c_address_change();
+    if (i2c_reset_requested) {
+      reset_address_st();
+      i2c_reset_requested = false;
+    }
 
-    k_msleep(1000);
+    k_msleep(10);
   }
   return 0;
 }

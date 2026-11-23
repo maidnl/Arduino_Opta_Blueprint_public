@@ -7,6 +7,7 @@
 #include "OptaBluePrintCfg.h"
 #include "OptaBlueProtocol.h"
 #include "OptaModuleProtocol.h"
+#include "detect-mng.h"
 #include "i2c-mng.h"
 #include "protocol-mng.h"
 
@@ -227,16 +228,16 @@ bool i2c_stop() {
   return true;
 }
 
+extern void is_detect_out_low();
+
 void i2c_mng_process() {
-  if (!address_change_pending) {
+  if (!address_change_pending || is_detect_out_low()) {
     return;
   }
   address_change_pending = false;
 
-  uint8_t new_address = pending_address;
-
-  if (!i2c_stop() || !i2c_start(new_address)) {
-    LOG_ERR("failed to apply new I2C address 0x%02x", new_address);
+  if (!i2c_stop() || !i2c_start(pending_address)) {
+    LOG_ERR("failed to apply new I2C address 0x%02x", pending_address);
   }
 }
 

@@ -4,6 +4,7 @@ project(mezzain)
 
 target_include_directories(app PRIVATE "../../src/")
 target_include_directories(app PRIVATE "../Common/")
+target_include_directories(app PRIVATE "src/")
 
 file(GLOB SRC_FILES CONFIGURE_DEPENDS 
     "src/*.c" 

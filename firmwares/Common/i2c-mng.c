@@ -47,7 +47,8 @@ static int handle_set_address(const uint8_t *rx, uint8_t *ans_payload) {
 }
 
 /* GET I2C ADDRESS AND TYPE */
-static int handle_get_address_and_type(const uint8_t *rx, uint8_t *ans_payload) {
+static int handle_get_address_and_type(const uint8_t *rx,
+                                       uint8_t *ans_payload) {
   ARG_UNUSED(rx);
   ans_payload[0] = current_address;
   /* MezzaIn has no officially pre-assigned expansion type (see
@@ -84,7 +85,8 @@ const struct bp_ans_entry bp_ans_table[] = {
     [ANS_GET_ADDRESS_AND_TYPE] = {BP_ANS_GET, ANS_ARG_ADDRESS_AND_TYPE,
                                   ANS_LEN_ADDRESS_AND_TYPE},
 };
-const uint8_t bp_ans_table_size = sizeof(bp_ans_table) / sizeof(bp_ans_table[0]);
+const uint8_t bp_ans_table_size =
+    sizeof(bp_ans_table) / sizeof(bp_ans_table[0]);
 
 /* One entry per message this firmware understands. */
 const struct bp_rx_entry bp_rx_table[] = {
@@ -193,12 +195,12 @@ static struct i2c_target_config target_config = {
     .callbacks = &target_callbacks,
 };
 
+static bool i2c_initialized = false;
+
 bool i2c_setup() {
   if (!device_is_ready(i2c_dev)) {
     return false;
   }
-
-  return i2c_start(current_address);
 }
 
 bool i2c_start(uint8_t address) {
@@ -210,13 +212,17 @@ bool i2c_start(uint8_t address) {
     return false;
   }
   current_address = address;
+  i2c_initialized = true;
   return true;
 }
 
 bool i2c_stop() {
-  int ret = i2c_target_unregister(i2c_dev, &target_config);
-  if (ret != 0) {
-    return false;
+  if (i2c_initialized) {
+    int ret = i2c_target_unregister(i2c_dev, &target_config);
+    if (ret != 0) {
+      return false;
+    }
+    i2c_initialized = false;
   }
   return true;
 }
@@ -232,4 +238,11 @@ void i2c_mng_process() {
   if (!i2c_stop() || !i2c_start(new_address)) {
     LOG_ERR("failed to apply new I2C address 0x%02x", new_address);
   }
+}
+
+bool i2c_address_assigned() {
+  if (current_address != OPTA_DEFAULT_SLAVE_I2C_ADDRESS) {
+    return true;
+  }
+  return false;
 }

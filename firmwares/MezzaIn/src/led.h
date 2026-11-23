@@ -14,4 +14,8 @@ void led_on(int n);
 void led_off(int n);
 void leds_start_thread(void);
 void led_status(LED_COLOR_t c);
+
+static inline void led_status_wait_for_address() { led_status(LED_STATUS_BLUE); }
+static inline void led_status_ready_for_address() { led_status(LED_STATUS_RED); }
+static inline void led_status_has_address() { led_status(LED_STATUS_GREEN); }
 #endif

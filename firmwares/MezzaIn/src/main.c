@@ -19,6 +19,8 @@ LOG_MODULE_REGISTER(mezza_in);
 #define ERR_SPI_INITIALIZATION (1 << 2)
 #define ERR_ADC_INITIALIZATION (1 << 3)
 
+int err_setup = 0;
+
 /* __________________________________________________________________setup() */
 uint32_t setup() {
   uint32_t rv = 0;
@@ -42,11 +44,30 @@ uint32_t setup() {
   return rv;
 }
 
-/* ___________________________________________________________________main() */
-int main(void) {
-  if (setup()) {
-    return 0;
+void reset_address_st() {
+  /* stop i2c communication de-initializing perypheral */
+  i2c_stop();
+  /* visually signal that the device is waiting to get the chance
+   * to get an address */
+  led_status_wait_for_address();
+  /* ---- TODO: Verify and remove */
+  toggle_detect_out();
+  /* wait here untill detect out is high (till other expansion have acquired
+   * their own address) */
+  LOG_INF("waiting for other devices to get address");
+  while (is_detect_out_low()) {
   }
+  /* start i2c with default address */
+  i2c_setup();
+  LOG_INF("i2c address default value");
+}
+
+void handle_i2c_address_change() {}
+
+/* ___________________________________________________________________main()
+ */
+int main(void) {
+  err_setup = setup();
 
   leds_start_thread();
 

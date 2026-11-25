@@ -111,7 +111,13 @@ int main(void) {
       i2c_reset_requested = false;
     }
 
-    k_msleep(10);
+    /* Run as fast as possible: main() is the lowest-priority thread
+     * (CONFIG_MAIN_THREAD_PRIORITY in prj.conf), so the ADC and LED
+     * worker threads always preempt it automatically whenever they have
+     * work to do; no sleep is needed here for them to get CPU time. The
+     * k_yield() is just a no-cost courtesy to any other same-priority
+     * thread that might run here in the future. */
+    k_yield();
   }
   return 0;
 }

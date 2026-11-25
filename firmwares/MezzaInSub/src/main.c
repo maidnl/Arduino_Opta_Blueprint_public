@@ -59,6 +59,14 @@ int main(void) {
       printf("LED state: %s\n", led_state ? "ON" : "OFF");
       last_toggle = now;
     }
+
+    /* Run as fast as possible: main() is the lowest-priority thread
+     * (CONFIG_MAIN_THREAD_PRIORITY in prj.conf), so the ADC acquisition
+     * thread always preempts it automatically whenever a conversion
+     * completes; no sleep is needed here for it to get CPU time. The
+     * k_yield() is just a no-cost courtesy to any other same-priority
+     * thread that might run here in the future. */
+    k_yield();
   }
   return 0;
 }

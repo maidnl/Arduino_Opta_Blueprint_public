@@ -5,6 +5,7 @@
  */
 
 #include "adc-mng.h"
+#include "detect-mng.h"
 #include "i2c-mng.h"
 #include "led.h"
 #include "spi-mng.h"
@@ -21,6 +22,11 @@ LOG_MODULE_REGISTER(mezza_in);
 
 static int err_setup = 0;
 static bool i2c_reset_requested = false;
+
+/* Called from i2c-mng.c's RESET I2C ADDRESS handler to request going back
+ * to the "waiting for address" state, exactly like detect_out/detect_in
+ * going low do in handle_i2c_address_change() below. */
+void request_i2c_reset(void) { i2c_reset_requested = true; }
 
 /* __________________________________________________________________setup() */
 uint32_t setup() {

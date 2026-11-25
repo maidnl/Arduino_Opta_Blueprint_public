@@ -19,6 +19,7 @@ LOG_MODULE_REGISTER(mezza_in);
 #define ERR_I2C_INITIALIZATION (1 << 1)
 #define ERR_SPI_INITIALIZATION (1 << 2)
 #define ERR_ADC_INITIALIZATION (1 << 3)
+#define ERR_DETECT_INITIALIZATION (1 << 4)
 
 static int err_setup = 0;
 static bool i2c_reset_requested = false;
@@ -48,6 +49,10 @@ uint32_t setup() {
     rv |= ERR_ADC_INITIALIZATION;
   }
 
+  if (!detect_setup()) {
+    rv |= ERR_DETECT_INITIALIZATION;
+  }
+
   return rv;
 }
 
@@ -57,6 +62,9 @@ void reset_address_st() {
   /* visually signal that the device is waiting to get the chance
    * to get an address */
   led_status_wait_for_address();
+  /* signal (again) that this device wants an address, exactly like
+   * Module::reset() does for the legacy Arduino expansions. */
+  set_detect_in(true);
   /* ---- TODO: Verify and remove */
   toggle_detect_out();
   /* wait here untill detect out is high (till other expansion have acquired
@@ -70,17 +78,19 @@ void reset_address_st() {
 }
 
 void handle_i2c_address_change() {
-  /* change the address if requested */
-  i2c_mng_process();
+
+  if (is_detect_in_low() || is_detect_out_low()) {
+    i2c_reset_requested = true;
+  }
+
+  i2c_change_address();
 
   if (!i2c_address_assigned()) {
     led_status_ready_for_address();
+    set_detect_in(true);
   } else {
     led_status_has_address();
-  }
-
-  if (is_detect_out_low() || is_detect_in_low()) {
-    i2c_reset_requested = true;
+    set_detect_in(false);
   }
 }
 

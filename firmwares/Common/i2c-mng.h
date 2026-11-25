@@ -15,6 +15,6 @@ bool i2c_address_assigned();
  * to call i2c_target_unregister()/i2c_target_register() (they block on a
  * semaphore, see the SET I2C ADDRESS handler in i2c-mng.c): this function
  * applies any address change requested via a SET I2C ADDRESS message. */
-void i2c_mng_process();
+void i2c_change_address();
 
 #endif

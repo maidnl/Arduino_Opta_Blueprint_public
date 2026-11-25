@@ -32,7 +32,7 @@ static bool dispatched;
 static uint8_t current_address = OPTA_DEFAULT_SLAVE_I2C_ADDRESS;
 
 /* Address change requested via a SET I2C ADDRESS message, applied from
- * i2c_mng_process() (thread context), see the comment in i2c-mng.h. */
+ * i2c_change_address() (thread context), see the comment in i2c-mng.h. */
 static volatile bool address_change_pending;
 static uint8_t pending_address;
 
@@ -46,7 +46,7 @@ static float digital_input_threshold_volt =
 /* -------------------------------------------------------------------------- */
 
 /* SET I2C ADDRESS: no answer is sent back, the address change itself is
- * deferred to i2c_mng_process(), see i2c-mng.h. */
+ * deferred to i2c_change_address(), see i2c-mng.h. */
 static int handle_set_address(const uint8_t *rx, uint8_t *ans_payload) {
   ARG_UNUSED(ans_payload);
   pending_address = rx[BP_PAYLOAD_START_POS];
@@ -370,14 +370,14 @@ const struct bp_ans_entry bp_ans_table[] = {
                                  ANS_LEN_GET_ALL_CURRENT_ADC},
     [ANS_GET_VOLTAGE] = {BP_ANS_GET, ANS_ARG_GET_VOLTAGE, ANS_LEN_GET_VOLTAGE},
     [ANS_GET_ALL_VOLTAGE] = {BP_ANS_GET, ANS_ARG_GET_ALL_VOLTAGE,
-                            ANS_LEN_GET_ALL_VOLTAGE},
+                             ANS_LEN_GET_ALL_VOLTAGE},
     [ANS_GET_CURRENT] = {BP_ANS_GET, ANS_ARG_GET_CURRENT, ANS_LEN_GET_CURRENT},
     [ANS_GET_ALL_CURRENT] = {BP_ANS_GET, ANS_ARG_GET_ALL_CURRENT,
-                            ANS_LEN_GET_ALL_CURRENT},
+                             ANS_LEN_GET_ALL_CURRENT},
     [ANS_GET_ALL_DIGITAL_INPUTS] = {BP_ANS_GET, ANS_ARG_GET_ALL_DIGITAL_INPUTS,
                                     ANS_LEN_GET_ALL_DIGITAL_INPUTS},
     [ANS_GET_DIGITAL_INPUT] = {BP_ANS_GET, ANS_ARG_GET_DIGITAL_INPUT,
-                              ANS_LEN_GET_DIGITAL_INPUT},
+                               ANS_LEN_GET_DIGITAL_INPUT},
 };
 const uint8_t bp_ans_table_size =
     sizeof(bp_ans_table) / sizeof(bp_ans_table[0]);
@@ -549,7 +549,7 @@ bool i2c_stop() {
 
 extern bool is_detect_out_low();
 
-void i2c_mng_process() {
+void i2c_change_address() {
   if (!address_change_pending || is_detect_out_low()) {
     return;
   }

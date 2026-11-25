@@ -58,6 +58,12 @@ void toggle_detect_out() {
   }
 }
 
+/* Temporarily switches detect_in to input so it can sense whatever level is
+ * actually present on the line (e.g. forced by the controller/a previous
+ * device in the chain), then restores it as an output driven to whatever
+ * logical level set_detect_in() last commanded (detect_in_low_st): unlike
+ * the previous implementation, this never forces a new level of its own,
+ * it only reads. */
 bool is_detect_in_low() {
   bool rv = false;
 
@@ -74,7 +80,8 @@ bool is_detect_in_low() {
       break;
     }
   }
-  gpio_pin_configure_dt(&detect_in, GPIO_OUTPUT_INACTIVE);
-  set_detect_in(true);
+  gpio_pin_configure_dt(&detect_in,
+                        detect_in_low_st ? GPIO_OUTPUT_ACTIVE
+                                          : GPIO_OUTPUT_INACTIVE);
   return rv;
 }

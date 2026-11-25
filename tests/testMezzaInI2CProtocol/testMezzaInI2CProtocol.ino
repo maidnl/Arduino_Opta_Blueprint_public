@@ -21,7 +21,7 @@
                    (OPTA_DEFAULT_SLAVE_I2C_ADDRESS) and prints the answer.
                 2. Sends SET I2C ADDRESS to change MezzaIn's address to
                    NEW_ADDRESS, waits for MezzaIn to apply it (see
-                   i2c_mng_process() in i2c-mng.c, polled every 1s), then
+                   i2c_change_address() in i2c-mng.c, polled every 1s), then
                    confirms the old address no longer answers and the new
                    one does, reporting the same (now updated) address.
                 3. loop() keeps polling GET I2C ADDRESS AND TYPE on
@@ -142,13 +142,15 @@ static void printAddressAndType(const char *label, uint8_t address,
 /*                                 SETUP                                      */
 /* -------------------------------------------------------------------------- */
 void setup() {
-  /* -------------------------------------------------------------------------- */
+  /* --------------------------------------------------------------------------
+   */
   Serial.begin(115200);
   delay(2000);
   Wire.begin();
   Wire.setClock(400000);
 
-  Serial.println("\n --------- TEST MezzaIn I2C Blueprint protocol -------------");
+  Serial.println(
+      "\n --------- TEST MezzaIn I2C Blueprint protocol -------------");
 
   bool passed = true;
   uint8_t address, type;
@@ -170,7 +172,7 @@ void setup() {
   /* 2. SET I2C ADDRESS to NEW_ADDRESS */
   Serial.println("2) SET I2C ADDRESS -> 0x" + String(NEW_ADDRESS, HEX));
   setAddress(OPTA_DEFAULT_SLAVE_I2C_ADDRESS, NEW_ADDRESS);
-  /* i2c_mng_process() (MezzaIn main loop) applies the change roughly every
+  /* i2c_change_address() (MezzaIn main loop) applies the change roughly every
    * 1s, give it time. */
   delay(1500);
 
@@ -205,7 +207,8 @@ void setup() {
 /*                                  LOOP                                      */
 /* -------------------------------------------------------------------------- */
 void loop() {
-  /* -------------------------------------------------------------------------- */
+  /* --------------------------------------------------------------------------
+   */
   uint8_t address, type;
   if (getAddressAndType(NEW_ADDRESS, &address, &type)) {
     printAddressAndType("poll", address, type);

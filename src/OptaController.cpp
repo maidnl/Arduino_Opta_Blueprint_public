@@ -22,6 +22,7 @@
 #include "DigitalExpansion.h"
 #include "DigitalMechExpansion.h"
 #include "DigitalStSolidExpansion.h"
+#include "InputExpansion.h"
 #include "OptaController.h"
 
 // #define DEBUG_COMM_TIMEOUT
@@ -120,6 +121,13 @@ void Controller::init_exp_type_list() {
     et.setMake(AnalogExpansion::makeExpansion);
     et.setProduct(AnalogExpansion::getProduct());
     et.setStart(AnalogExpansion::startUp);
+
+    exp_type_list.push_back(et);
+
+    et.setType((uint8_t)EXPANSION_MEZZA_IN);
+    et.setMake(InputExpansion::makeExpansion);
+    et.setProduct(InputExpansion::getProduct());
+    et.setStart(InputExpansion::startUp);
 
     exp_type_list.push_back(et);
 }

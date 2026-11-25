@@ -44,5 +44,16 @@
 #define BEGIN_CHANNEL_AS_HIGH_IMP 20
 #define GET_CHANNEL_FUNCTION 21
 
+/*
+ * OPERATIONS SUPPORTED by INPUT (MezzaIn)
+ * */
+#define GET_SINGLE_CURRENT_ADC_INPUT 22 // Input
+#define GET_ALL_CURRENT_ADC_INPUT 23    // Input
+#define GET_SINGLE_VOLTAGE_INPUT 24     // Input
+#define GET_ALL_VOLTAGE_INPUT 25        // Input
+#define GET_SINGLE_CURRENT_INPUT 26     // Input
+#define GET_ALL_CURRENT_INPUT 27        // Input
+#define GET_SINGLE_DIGITAL_INPUT 28     // Input
+#define SET_DIGITAL_INPUT_THRESHOLD 29  // Input
 
 #endif

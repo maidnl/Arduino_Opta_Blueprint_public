@@ -18,6 +18,7 @@
 #include "DigitalExpansion.h"
 #include "DigitalMechExpansion.h"
 #include "DigitalStSolidExpansion.h"
+#include "InputExpansion.h"
 #include "OptaBluePrintCfg.h"
 #include "OptaController.h"
 

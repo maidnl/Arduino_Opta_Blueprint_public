@@ -20,6 +20,9 @@
 #define EXPANSION_OPTA_DIGITAL_STS (3)
 #define EXPANSION_OPTA_ANALOG (4)
 #define EXPANSION_CUSTOM (5) // not actually used
+/* MezzaIn-based input expansion (firmwares/MezzaIn), a different but
+ * Blueprint-compatible project: deliberately not named EXPANSION_OPTA_*. */
+#define EXPANSION_MEZZA_IN (6)
 
 typedef union float_union {
   float value;

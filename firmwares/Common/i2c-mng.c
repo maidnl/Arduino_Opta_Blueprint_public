@@ -11,6 +11,7 @@
 #include "adc-mng.h"
 #include "detect-mng.h"
 #include "i2c-mng.h"
+#include "led.h"
 #include "protocol-mng.h"
 
 LOG_MODULE_REGISTER(i2c_mng);
@@ -302,6 +303,27 @@ static int handle_set_digital_input_threshold(const uint8_t *rx,
   return 0;
 }
 
+/* SET LED: bit i (little-endian, 16 bit mask) of the payload sets user LED
+ * i's (see led.h, NUM_OF_LEDS of them) on/off state, 1 = on, 0 = off.
+ * Mirrors OptaAnalog's SET LED handling (OptaAnalog::parse_set_led() /
+ * led_status bitmask), adapted to MezzaIn's wider LED count. Sends back the
+ * same 0 byte ACK OptaAnalog's SET LED answers with. */
+static int handle_set_led(const uint8_t *rx, uint8_t *ans_payload) {
+  ARG_UNUSED(ans_payload);
+
+  uint16_t mask = (uint16_t)rx[BP_PAYLOAD_START_POS] |
+                 ((uint16_t)rx[BP_PAYLOAD_START_POS + 1] << 8);
+
+  for (int i = 0; i < NUM_OF_LEDS; i++) {
+    if (mask & (1 << i)) {
+      led_on(i);
+    } else {
+      led_off(i);
+    }
+  }
+  return ANS_LEN_SET_LED;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Blueprint protocol flash tables                                            */
 /* -------------------------------------------------------------------------- */
@@ -321,6 +343,7 @@ enum {
   FN_GET_ALL_DIGITAL_INPUTS,
   FN_GET_DIGITAL_INPUT,
   FN_SET_DIGITAL_INPUT_THRESHOLD,
+  FN_SET_LED,
   FN_RESET_I2C_ADDRESS,
 };
 
@@ -338,6 +361,7 @@ const bp_msg_fn bp_fn_table[] = {
     [FN_GET_ALL_DIGITAL_INPUTS] = handle_get_all_digital_inputs,
     [FN_GET_DIGITAL_INPUT] = handle_get_digital_input,
     [FN_SET_DIGITAL_INPUT_THRESHOLD] = handle_set_digital_input_threshold,
+    [FN_SET_LED] = handle_set_led,
     [FN_RESET_I2C_ADDRESS] = handle_reset_i2c_address,
 };
 const uint8_t bp_fn_table_size = sizeof(bp_fn_table) / sizeof(bp_fn_table[0]);
@@ -355,6 +379,7 @@ enum {
   ANS_GET_ALL_CURRENT,
   ANS_GET_ALL_DIGITAL_INPUTS,
   ANS_GET_DIGITAL_INPUT,
+  ANS_SET_LED,
 };
 
 const struct bp_ans_entry bp_ans_table[] = {
@@ -378,6 +403,7 @@ const struct bp_ans_entry bp_ans_table[] = {
                                     ANS_LEN_GET_ALL_DIGITAL_INPUTS},
     [ANS_GET_DIGITAL_INPUT] = {BP_ANS_GET, ANS_ARG_GET_DIGITAL_INPUT,
                                ANS_LEN_GET_DIGITAL_INPUT},
+    [ANS_SET_LED] = {BP_ANS_SET, ANS_ARG_SET_LED, ANS_LEN_SET_LED},
 };
 const uint8_t bp_ans_table_size =
     sizeof(bp_ans_table) / sizeof(bp_ans_table[0]);
@@ -410,6 +436,7 @@ const struct bp_rx_entry bp_rx_table[] = {
     {BP_CMD_SET, ARG_SET_DIGITAL_INPUT_THRESHOLD,
      LEN_SET_DIGITAL_INPUT_THRESHOLD, BP_NO_ANSWER,
      FN_SET_DIGITAL_INPUT_THRESHOLD},
+    {BP_CMD_SET, ARG_SET_LED, LEN_SET_LED, ANS_SET_LED, FN_SET_LED},
     {BP_CMD_SET, ARG_RESET_I2C_ADDRESS, LEN_RESET_I2C_ADDRESS, BP_NO_ANSWER,
      FN_RESET_I2C_ADDRESS},
 };

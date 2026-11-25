@@ -103,19 +103,7 @@ int main(void) {
 
   leds_start_thread();
 
-  int led = 0;
-  int prev = -1;
   while (1) {
-
-    led_on(led);
-    led_off(prev);
-
-    prev = led;
-
-    led++;
-    if (led >= 10)
-      led = 0;
-
     spi_tx();
     handle_i2c_address_change();
     if (i2c_reset_requested) {

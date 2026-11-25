@@ -175,6 +175,27 @@
 #define LEN_SET_DIGITAL_INPUT_THRESHOLD 4
 
 /* ######################################################################## */
+/* LED messages.                                                            */
+/* ######################################################################## */
+
+/* msg set LED status (SET): same ARG (and meaning - set every user LED's
+ * on/off state from a single bitmask, bit i = LED i, 1 = on) as OptaAnalog's
+ * SET LED message, see ARG_OA_SET_LED/OptaAnalog::parse_set_led() in
+ * OptaAnalogProtocol.h/OptaAnalog.cpp. OptaAnalog uses a 1 byte bitmask
+ * since it only has OA_NUMBER_OF_LEDS (8) LEDs; MezzaIn has NUM_OF_LEDS (10)
+ * user LEDs (see led.h), so a 2 byte (16 bit, little-endian) bitmask is used
+ * instead - the same adaptation already used by GET (ALL) VOLTAGE ADC / GET
+ * ALL DIGITAL INPUTS for a different channel count than their OptaDigital/
+ * OptaAnalog equivalent. */
+#define ARG_SET_LED ARG_OA_SET_LED
+#define LEN_SET_LED 2
+
+/* answer set LED status: same 0 byte ACK as OptaAnalog's SET LED answer,
+ * see ANS_ARG_OA_ACK/ANS_LEN_OA_ACK in OptaAnalogProtocol.h. */
+#define ANS_ARG_SET_LED ANS_ARG_OA_ACK
+#define ANS_LEN_SET_LED ANS_LEN_OA_ACK
+
+/* ######################################################################## */
 /* Reset messages.                                                          */
 /* ######################################################################## */
 

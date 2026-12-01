@@ -123,13 +123,13 @@ public:
   void updateCurrentAdcInputs();
 
   /* get the physical voltage, in volt, of a channel */
-  float voltageRead(int channel, bool update = true);
+  float pinVoltage(int channel, bool update = true);
   /* get the physical voltage, in volt, of every channel in 1 single I2C
    * transaction */
   void updateVoltageInputs();
 
   /* get the physical current, in milliampere, of a channel */
-  float currentRead(int channel, bool update = true);
+  float pinCurrent(int channel, bool update = true);
   /* get the physical current, in milliampere, of every channel in 1 single
    * I2C transaction */
   void updateCurrentInputs();

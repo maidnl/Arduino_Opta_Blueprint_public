@@ -519,7 +519,7 @@ void InputExpansion::updateCurrentAdcInputs() {
 
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
-float InputExpansion::voltageRead(int channel, bool update /* = true */) {
+float InputExpansion::pinVoltage(int channel, bool update /* = true */) {
   if (channel >= 0 && channel < MEZZA_IN_VOLTAGE_IN_NUM) {
     if (update) {
       write(CTRL_ADD_EXPANSION_PIN, (unsigned int)channel);
@@ -536,7 +536,7 @@ void InputExpansion::updateVoltageInputs() { execute(GET_ALL_VOLTAGE_INPUT); }
 
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
-float InputExpansion::currentRead(int channel, bool update /* = true */) {
+float InputExpansion::pinCurrent(int channel, bool update /* = true */) {
   if (channel >= 0 && channel < MEZZA_IN_CURRENT_IN_NUM) {
     if (update) {
       write(CTRL_ADD_EXPANSION_PIN, (unsigned int)channel);

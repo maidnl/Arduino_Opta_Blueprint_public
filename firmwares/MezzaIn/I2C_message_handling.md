@@ -8,24 +8,32 @@ implemented.
 ## How it works
 
 The I2C target (slave) side lives in `firmwares/Common/i2c-mng.c`, shared by
-every expansion firmware. It is a generic, table-driven dispatcher:
+every expansion firmware and fully device-agnostic. It is a generic,
+table-driven dispatcher:
 
 - `target_write_received()` accumulates incoming bytes into `rx_buffer` as
   the controller writes a message.
 - Once the controller either issues a repeated-START to read the answer
   (`target_read_requested()`) or a STOP (`target_stop()`), `do_dispatch()`
-  calls `bp_protocol_dispatch()` (`firmwares/Common/protocol-mng.c`) exactly
-  once per transaction.
+  calls `bp_protocol_dispatch()` (`firmwares/Common/protocol-mng.c`, also
+  device-agnostic) exactly once per transaction.
 - `bp_protocol_dispatch()` looks up the received `{cmd, arg, len}` header in
   `bp_rx_table[]`. If a match is found it calls the associated handler
   function, writing any answer payload to `&tx_buffer[BP_PAYLOAD_START_POS]`
   (the header and CRC are added automatically). If there is no match, a NACK
   is returned.
 
+The handlers and the `bp_rx_table`/`bp_ans_table`/`bp_fn_table` tables
+themselves are specific to MezzaIn and live in
+`firmwares/MezzaIn/src/bp-msg-table.c`, not in the shared `Common/` code:
+any other device reusing `i2c-mng.c`/`protocol-mng.c` only needs to supply
+its own version of this file. See `i2c-message-handling.md` in this same
+directory for a full call-by-call walk-through.
+
 Adding a new message requires:
 
 1. A handler function `int handler(const uint8_t *rx, uint8_t *ans_payload)`
-   in `i2c-mng.c`.
+   in `bp-msg-table.c`.
 2. A row in `bp_fn_table[]` (indexed by a new `FN_*` enum value) pointing at
    the handler.
 3. If the message has an answer, a row in `bp_ans_table[]` (indexed by a new
@@ -34,10 +42,10 @@ Adding a new message requires:
    `BP_NO_ANSWER` for `ans_idx` when there is no answer).
 
 All MezzaIn-specific `ARG_`/`LEN_`/`ANS_` defines live in
-`firmwares/MezzaIn/src/MezzaInProtocol.h`, kept separate from `i2c-mng.c` so
-the message catalogue is easy to review on its own. Whenever a new message
-has the same meaning as an existing legacy Opta message (see
-`src/OptaDigitalProtocol.h`, `src/OptaAnalogProtocol.h`,
+`firmwares/MezzaIn/src/MezzaInProtocol.h`, kept separate from
+`bp-msg-table.c` so the message catalogue is easy to review on its own.
+Whenever a new message has the same meaning as an existing legacy Opta
+message (see `src/OptaDigitalProtocol.h`, `src/OptaAnalogProtocol.h`,
 `src/OptaModuleProtocol.h`), it reuses that message's `ARG`/`LEN` values
 instead of inventing new ones, so existing controller-side code/tools stay
 compatible. New `ARG` values are only introduced when no equivalent message
@@ -165,5 +173,5 @@ existed before (currently `0x41`-`0x46`).
 | RESET I2C ADDRESS           | `0x01` | SET  | 1 byte (`CONTROLLER_RESET_CODE`) | none                                 |
 
 See `firmwares/MezzaIn/src/MezzaInProtocol.h` for the exact `ARG_`/`LEN_`
-defines and `firmwares/Common/i2c-mng.c` for the handler implementations and
-dispatch tables.
+defines and `firmwares/MezzaIn/src/bp-msg-table.c` for the handler
+implementations and dispatch tables.

@@ -58,16 +58,21 @@ static void spi_transfer_cb(const struct device *dev, int result,
      * sends it (updating it after arming would make the reply lag by one
      * transaction). */
     spi_fill_reply_with_measurements();
-
-    /* Re-arm the SPI peripheral to listen for the next transaction */
-    int err = spi_transceive_cb(dev, &spi_cfg, &tx_bufs, &rx_bufs,
-                                spi_transfer_cb, NULL);
-
-    if (err < 0) {
-      LOG_ERR("Failed to re-arm SPI: %d", err);
-    }
   } else {
+    /* Do NOT return here without re-arming below: a failed transfer (e.g.
+     * a transient bus error such as a slave-side FIFO underrun/overrun)
+     * must not permanently stop listening, otherwise the controller side
+     * is left talking to a peripheral that never answers again. */
     LOG_ERR("SPI Transfer failed with error: %d", result);
+  }
+
+  /* Re-arm the SPI peripheral to listen for the next transaction,
+   * whether or not the previous one succeeded. */
+  int err = spi_transceive_cb(dev, &spi_cfg, &tx_bufs, &rx_bufs,
+                              spi_transfer_cb, NULL);
+
+  if (err < 0) {
+    LOG_ERR("Failed to re-arm SPI: %d", err);
   }
 }
 

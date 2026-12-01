@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "OptaBluePrintCfg.h"
 #include "adc-mng.h"
 #include "detect-mng.h"
 #include "i2c-mng.h"
@@ -69,11 +70,12 @@ void reset_address_st() {
   toggle_detect_out();
   /* wait here untill detect out is high (till other expansion have acquired
    * their own address) */
-  LOG_INF("waiting for other devices to get address");
   while (is_detect_out_low()) {
+    LOG_INF("waiting for other devices to get address");
+    k_msleep(1);
   }
   /* start i2c with default address */
-  i2c_setup();
+  i2c_start(OPTA_DEFAULT_SLAVE_I2C_ADDRESS);
   LOG_INF("i2c address default value");
 }
 
@@ -98,6 +100,7 @@ void handle_i2c_address_change() {
  */
 int main(void) {
   err_setup = setup();
+  LOG_INF("Error setup = %i\n", err_setup);
 
   reset_address_st();
 

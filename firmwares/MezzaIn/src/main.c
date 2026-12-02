@@ -120,6 +120,9 @@ int main(void) {
     adc_mng_poll();
     handle_i2c_address_change();
     if (i2c_reset_requested) {
+      for (int i = 0; i < NUM_OF_LEDS; i++) {
+        led_off(i);
+      }
       reset_address_st();
       i2c_reset_requested = false;
     }

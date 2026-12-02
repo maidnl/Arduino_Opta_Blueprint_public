@@ -27,8 +27,10 @@ bool adc_mng_setup(void);
  * two adc_read() calls (hardware conversion time), nothing more. */
 void adc_mng_poll(void);
 
-/* Copies the latest complete set of raw measurements, in PA0..PA7, PB0, PB1
- * order, into out[ADC_MNG_NUM_CHANNELS]. Can be called safely at any time,
+/* Copies the latest complete set of raw measurements, in silk-printed pin
+ * order (see silk_position[] in adc-mng.c: measurements are remapped out
+ * of hardware scan order so index N is the reading of silk-printed pin N),
+ * into out[ADC_MNG_NUM_CHANNELS]. Can be called safely at any time,
  * including while a new measurement is being acquired. */
 void adc_mng_get_snapshot(uint32_t out[ADC_MNG_NUM_CHANNELS]);
 

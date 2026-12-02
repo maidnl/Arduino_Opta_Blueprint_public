@@ -37,10 +37,10 @@
 #define LEN_GET_ALL_VOLTAGE_ADC LEN_OD_GET_ALL_ANALOG_INPUTS
 
 /* answer get ALL voltage adc: payload is the 16 bit raw ADC/voltage reading
- * of every channel (ADC_MNG_NUM_CHANNELS of them), in the same PA0..PA7,
- * PB0, PB1 order returned by adc_mng_get_snapshot(). This differs from
- * OptaDigital's ANS_LEN_OD_GET_ALL_ANALOG_INPUTS (16 channels): MezzaIn
- * exposes ADC_MNG_NUM_CHANNELS channels instead. */
+ * of every channel (ADC_MNG_NUM_CHANNELS of them), in the same
+ * silk-printed pin order returned by adc_mng_get_snapshot(). This differs
+ * from OptaDigital's ANS_LEN_OD_GET_ALL_ANALOG_INPUTS (16 channels):
+ * MezzaIn exposes ADC_MNG_NUM_CHANNELS channels instead. */
 #define ANS_ARG_GET_ALL_VOLTAGE_ADC ARG_GET_ALL_VOLTAGE_ADC
 #define ANS_LEN_GET_ALL_VOLTAGE_ADC (ADC_MNG_NUM_CHANNELS * 2)
 

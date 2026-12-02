@@ -49,12 +49,24 @@ static const struct adc_sequence sequence_adc2 = {
 
 /* Double buffer: voltage_measurement_raw[fill_idx] is being assembled by
  * the acquisition thread while voltage_measurement_raw[fill_idx ^ 1] holds
- * the latest complete, ready-to-send set, in PA0..PA7, PB0, PB1 order.
- * meas_lock only guards the short pointer swap / snapshot copy below,
- * never the (slow) ADC acquisition itself. */
+ * the latest complete, ready-to-send set, in silk-printed pin order (see
+ * silk_position[] below). meas_lock only guards the short pointer swap /
+ * snapshot copy below, never the (slow) ADC acquisition itself. */
 static uint32_t voltage_measurement_raw[2][ADC_MNG_NUM_CHANNELS];
 static uint8_t ready_idx;
 static struct k_mutex meas_lock;
+
+/* The hardware scan order (PA0..PA7 = ADC1_IN0..ADC1_IN7, then PB0, PB1 =
+ * ADC2_IN6, ADC2_IN7, i.e. hardware index 0..9) does not match the channel
+ * numbers silk-printed on the board. silk_position[hw_index] gives the
+ * position the sample acquired at hw_index must be stored at so that
+ * voltage_measurement_raw[][N] (and therefore every "channel N" used
+ * elsewhere, e.g. adc_mng_get_snapshot()/GET (ALL) VOLTAGE (ADC)) holds the
+ * reading of the silk-printed pin N. Silk pin <- hardware index: 0<-9,
+ * 1<-8, 2<-7, 3<-6, 4<-0, 5<-1, 6<-2, 7<-3, 8<-4, 9<-5. */
+static const uint8_t silk_position[ADC_MNG_NUM_CHANNELS] = {
+    4, 5, 6, 7, 8, 9, 3, 2, 1, 0,
+};
 
 static bool adc_channels_setup(void) {
   if (!device_is_ready(adc1_dev)) {
@@ -137,11 +149,13 @@ void adc_mng_poll(void) {
   uint8_t fill_idx = ready_idx ^ 1;
 
   for (uint8_t i = 0; i < ADC_MNG_NUM_ADC1_CHANNELS; i++) {
-    voltage_measurement_raw[fill_idx][i] = (uint16_t)raw_samples_adc1[i];
+    voltage_measurement_raw[fill_idx][silk_position[i]] =
+        (uint16_t)raw_samples_adc1[i];
   }
 
   for (uint8_t i = 0; i < ADC_MNG_NUM_ADC2_CHANNELS; i++) {
-    voltage_measurement_raw[fill_idx][ADC_MNG_NUM_ADC1_CHANNELS + i] =
+    uint8_t hw_index = ADC_MNG_NUM_ADC1_CHANNELS + i;
+    voltage_measurement_raw[fill_idx][silk_position[hw_index]] =
         (uint16_t)raw_samples_adc2[i];
   }
 

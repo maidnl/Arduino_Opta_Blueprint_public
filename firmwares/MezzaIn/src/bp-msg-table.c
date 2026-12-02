@@ -91,7 +91,7 @@ static int handle_get_voltage_adc(const uint8_t *rx, uint8_t *ans_payload) {
 }
 
 /* GET ALL VOLTAGE ADC: return the 16 bit raw ADC/voltage reading of every
- * channel, in the same PA0..PA7, PB0, PB1 order returned by
+ * channel, in the same silk-printed pin order returned by
  * adc_mng_get_snapshot(). */
 static int handle_get_all_voltage_adc(const uint8_t *rx, uint8_t *ans_payload) {
   ARG_UNUSED(rx);
@@ -183,7 +183,7 @@ static int handle_get_voltage(const uint8_t *rx, uint8_t *ans_payload) {
 }
 
 /* GET ALL VOLTAGE: return the physical voltage (volt, IEEE-754 float) of
- * every channel, in the same PA0..PA7, PB0, PB1 order returned by
+ * every channel, in the same silk-printed pin order returned by
  * adc_mng_get_snapshot(). */
 static int handle_get_all_voltage(const uint8_t *rx, uint8_t *ans_payload) {
   ARG_UNUSED(rx);

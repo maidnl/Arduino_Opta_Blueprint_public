@@ -57,11 +57,23 @@ static const struct adc_sequence sequence = {
 
 /* Double buffer: measurements[fill_idx] is being assembled by the
  * acquisition thread while measurements[fill_idx ^ 1] holds the latest
- * complete, ready-to-send set. meas_lock only guards the short pointer
- * swap / snapshot copy below, never the (slow) ADC acquisition itself. */
+ * complete, ready-to-send set, in silk-printed pin order (see
+ * silk_position[] below). meas_lock only guards the short pointer swap /
+ * snapshot copy below, never the (slow) ADC acquisition itself. */
 static uint32_t measurements[2][ADC_MNG_NUM_CHANNELS];
 static uint8_t ready_idx;
 static struct k_spinlock meas_lock;
+
+/* The hardware scan order (ADC channel_id 0..7, see adc_channels_setup())
+ * does not match the channel numbers silk-printed on the board.
+ * silk_position[hw_index] gives the position the sample acquired at
+ * hw_index must be stored at so that measurements[][N] (and therefore
+ * every "channel N" sent over SPI, e.g. spi_mng_get_snapshot()) holds the
+ * reading of the silk-printed pin N. Silk pin <- hardware index: 0<-7,
+ * 1<-6, 2<-0, 3<-1, 4<-2, 5<-3, 6<-4, 7<-5. */
+static const uint8_t silk_position[ADC_MNG_NUM_CHANNELS] = {
+    2, 3, 4, 5, 6, 7, 1, 0,
+};
 
 static bool adc_channels_setup(void) {
   if (!device_is_ready(adc_dev)) {
@@ -148,7 +160,7 @@ void adc_mng_poll(void) {
     if (mask & BIT(i)) {
       value |= ADC_MNG_GOOD_BIT;
     }
-    measurements[fill_idx][i] = value;
+    measurements[fill_idx][silk_position[i]] = value;
   }
 
   /* Publish the now-complete buffer: this single-word update is the

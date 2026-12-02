@@ -85,8 +85,9 @@
  * (3.3 / 4095) * 3.4783. */
 #define MEZZAIN_VOLTAGE_ADC_TO_VOLT 0.002803f
 
-/* Raw-ADC-to-milliampere conversion, see spi_mng_get_snapshot(). */
-#define MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR 0.15f
+/* Raw-ADC-to-milliampere conversion, see spi_mng_get_snapshot(): current
+ * (mA) = raw * MEZZAIN_CURRENT_ADC_TO_MA_FACTOR. */
+#define MEZZAIN_CURRENT_ADC_TO_MA_FACTOR 0.0053724f
 
 /* msg get voltage (single channel, GET): payload is the requested channel
  * index. */

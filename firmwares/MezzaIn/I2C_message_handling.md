@@ -105,7 +105,7 @@ existed before (currently `0x41`-`0x46`).
 - New `ARG_GET_CURRENT` (`0x43`) / `ARG_GET_ALL_CURRENT` (`0x44`), same
   rationale as GET VOLTAGE.
 - Same source as GET CURRENT ADC, converted to milliampere:
-  `current_mA = raw_adc_value / 0.15` (`MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR`).
+  `current_mA = raw_adc_value * 0.0053724` (`MEZZAIN_CURRENT_ADC_TO_MA_FACTOR`).
 - Same answer layout (float) as GET VOLTAGE / GET ALL VOLTAGE.
 
 ### GET ALL DIGITAL INPUTS

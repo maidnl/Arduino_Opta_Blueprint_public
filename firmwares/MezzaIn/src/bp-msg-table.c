@@ -219,8 +219,8 @@ static int handle_get_current(const uint8_t *rx, uint8_t *ans_payload) {
   spi_mng_get_snapshot(snapshot);
 
   Float_u current;
-  current.value = (float)current_adc_raw_value(snapshot[channel]) /
-                  MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
+  current.value = (float)current_adc_raw_value(snapshot[channel]) *
+                  MEZZAIN_CURRENT_ADC_TO_MA_FACTOR;
 
   ans_payload[ANS_GET_CURRENT_CHANNEL_POS] = channel;
   for (int i = 0; i < 4; i++) {
@@ -242,8 +242,8 @@ static int handle_get_all_current(const uint8_t *rx, uint8_t *ans_payload) {
 
   for (int i = 0; i < SPI_MNG_NUM_MEASUREMENTS; i++) {
     Float_u current;
-    current.value = (float)current_adc_raw_value(snapshot[i]) /
-                    MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
+    current.value = (float)current_adc_raw_value(snapshot[i]) *
+                    MEZZAIN_CURRENT_ADC_TO_MA_FACTOR;
     for (int b = 0; b < 4; b++) {
       ans_payload[4 * i + b] = current.bytes[b];
     }

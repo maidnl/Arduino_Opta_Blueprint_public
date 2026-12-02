@@ -19,13 +19,6 @@ LOG_MODULE_REGISTER(adc_mng, LOG_LEVEL_INF);
 
 #define ADC_RESOLUTION 12
 
-#define ADC_THREAD_STACK_SIZE 1024
-/* Higher priority (lower number) than the main thread: the acquisition
- * thread blocks on the hardware conversion-complete interrupt while
- * adc_read() is in progress, which is when the lower priority main loop
- * actually runs. */
-#define ADC_THREAD_PRIORITY 4
-
 /* PB0/PB1 are wired to ADC2_IN6/ADC2_IN7, not the first two channels of
  * adc2. */
 #define ADC2_CHANNEL_PB0 6
@@ -62,9 +55,6 @@ static const struct adc_sequence sequence_adc2 = {
 static uint32_t voltage_measurement_raw[2][ADC_MNG_NUM_CHANNELS];
 static uint8_t ready_idx;
 static struct k_mutex meas_lock;
-
-static K_THREAD_STACK_DEFINE(adc_thread_stack, ADC_THREAD_STACK_SIZE);
-static struct k_thread adc_thread_data;
 
 static bool adc_channels_setup(void) {
   if (!device_is_ready(adc1_dev)) {
@@ -107,8 +97,7 @@ static bool adc_channels_setup(void) {
 
     int err = adc_channel_setup(adc2_dev, &ch_cfg);
     if (err < 0) {
-      LOG_ERR("Failed to setup ADC2 channel %u: %d", adc2_channel_ids[i],
-              err);
+      LOG_ERR("Failed to setup ADC2 channel %u: %d", adc2_channel_ids[i], err);
       return false;
     }
   }
@@ -123,51 +112,45 @@ void adc_mng_get_snapshot(uint32_t out[ADC_MNG_NUM_CHANNELS]) {
   k_mutex_unlock(&meas_lock);
 }
 
-static void adc_acquisition_thread(void *p1, void *p2, void *p3) {
-  ARG_UNUSED(p1);
-  ARG_UNUSED(p2);
-  ARG_UNUSED(p3);
-
-  while (1) {
-    /* Each adc_read() triggers one hardware scan over all the selected
-     * channels of that ADC instance; the conversion and channel
-     * multiplexing is carried out entirely by the ADC peripheral while
-     * this thread blocks. */
-    int err = adc_read(adc1_dev, &sequence_adc1);
-    if (err < 0) {
-      LOG_ERR("ADC1 read failed: %d", err);
-      k_msleep(10);
-      continue;
-    }
-
-    err = adc_read(adc2_dev, &sequence_adc2);
-    if (err < 0) {
-      LOG_ERR("ADC2 read failed: %d", err);
-      k_msleep(10);
-      continue;
-    }
-
-    /* Not yet exposed to readers (adc_mng_get_snapshot() only ever reads
-     * voltage_measurement_raw[ready_idx]), so it is safe to fill it in
-     * directly, without a local staging array or holding meas_lock. */
-    uint8_t fill_idx = ready_idx ^ 1;
-
-    for (uint8_t i = 0; i < ADC_MNG_NUM_ADC1_CHANNELS; i++) {
-      voltage_measurement_raw[fill_idx][i] = (uint16_t)raw_samples_adc1[i];
-    }
-
-    for (uint8_t i = 0; i < ADC_MNG_NUM_ADC2_CHANNELS; i++) {
-      voltage_measurement_raw[fill_idx][ADC_MNG_NUM_ADC1_CHANNELS + i] =
-          (uint16_t)raw_samples_adc2[i];
-    }
-
-    /* Publish the now-complete buffer: this single-word update is the
-     * only part that needs to be mutually exclusive with a concurrent
-     * snapshot read. */
-    k_mutex_lock(&meas_lock, K_FOREVER);
-    ready_idx = fill_idx;
-    k_mutex_unlock(&meas_lock);
+void adc_mng_poll(void) {
+  /* Each adc_read() triggers one hardware scan over all the selected
+   * channels of that ADC instance; the conversion and channel
+   * multiplexing is carried out entirely by the ADC peripheral while
+   * this call blocks. Called from main()'s loop, right next to spi_tx(),
+   * so a failed scan is simply retried on the next main-loop iteration
+   * rather than looped on here. */
+  int err = adc_read(adc1_dev, &sequence_adc1);
+  if (err < 0) {
+    LOG_ERR("ADC1 read failed: %d", err);
+    return;
   }
+
+  err = adc_read(adc2_dev, &sequence_adc2);
+  if (err < 0) {
+    LOG_ERR("ADC2 read failed: %d", err);
+    return;
+  }
+
+  /* Not yet exposed to readers (adc_mng_get_snapshot() only ever reads
+   * voltage_measurement_raw[ready_idx]), so it is safe to fill it in
+   * directly, without a local staging array or holding meas_lock. */
+  uint8_t fill_idx = ready_idx ^ 1;
+
+  for (uint8_t i = 0; i < ADC_MNG_NUM_ADC1_CHANNELS; i++) {
+    voltage_measurement_raw[fill_idx][i] = (uint16_t)raw_samples_adc1[i];
+  }
+
+  for (uint8_t i = 0; i < ADC_MNG_NUM_ADC2_CHANNELS; i++) {
+    voltage_measurement_raw[fill_idx][ADC_MNG_NUM_ADC1_CHANNELS + i] =
+        (uint16_t)raw_samples_adc2[i];
+  }
+
+  /* Publish the now-complete buffer: this single-word update is the
+   * only part that needs to be mutually exclusive with a concurrent
+   * snapshot read. */
+  k_mutex_lock(&meas_lock, K_FOREVER);
+  ready_idx = fill_idx;
+  k_mutex_unlock(&meas_lock);
 }
 
 bool adc_mng_setup(void) {
@@ -176,12 +159,6 @@ bool adc_mng_setup(void) {
   if (!adc_channels_setup()) {
     return false;
   }
-
-  k_thread_create(&adc_thread_data, adc_thread_stack,
-                  K_THREAD_STACK_SIZEOF(adc_thread_stack),
-                  adc_acquisition_thread, NULL, NULL, NULL,
-                  ADC_THREAD_PRIORITY, 0, K_NO_WAIT);
-  k_thread_name_set(&adc_thread_data, "adc_acq");
 
   return true;
 }

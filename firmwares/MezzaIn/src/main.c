@@ -113,20 +113,18 @@ int main(void) {
   leds_start_thread();
 
   while (1) {
+    /* Polled back-to-back so the local ADC readings and the SPI-sourced
+     * ones (the other board's ADC readings) are acquired in the same
+     * main-loop iteration and stay in sync with each other. */
     spi_tx();
+    adc_mng_poll();
     handle_i2c_address_change();
     if (i2c_reset_requested) {
       reset_address_st();
       i2c_reset_requested = false;
     }
 
-    /* Run as fast as possible: main() is the lowest-priority thread
-     * (CONFIG_MAIN_THREAD_PRIORITY in prj.conf), so the ADC and LED
-     * worker threads always preempt it automatically whenever they have
-     * work to do; no sleep is needed here for them to get CPU time. The
-     * k_yield() is just a no-cost courtesy to any other same-priority
-     * thread that might run here in the future. */
-    k_yield();
+    k_msleep(1);
   }
   return 0;
 }

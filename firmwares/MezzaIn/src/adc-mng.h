@@ -17,10 +17,15 @@
   (ADC_MNG_NUM_ADC1_CHANNELS + ADC_MNG_NUM_ADC2_CHANNELS)
 
 /* Sets up the 10 ADC channels (PA0..PA7, PB0, PB1) described in the
- * devicetree, then starts the background thread that continuously performs
- * the hardware ADC scans. Returns false if any peripheral fails to
- * initialize. */
+ * devicetree. Returns false if any peripheral fails to initialize. */
 bool adc_mng_setup(void);
+
+/* Performs one hardware scan over every ADC channel and publishes the
+ * result. Meant to be called once per main-loop iteration, right next to
+ * spi_tx(), so the local ADC readings and the SPI-sourced ones (the other
+ * board's ADC readings) stay in sync with each other. Takes as long as the
+ * two adc_read() calls (hardware conversion time), nothing more. */
+void adc_mng_poll(void);
 
 /* Copies the latest complete set of raw measurements, in PA0..PA7, PB0, PB1
  * order, into out[ADC_MNG_NUM_CHANNELS]. Can be called safely at any time,

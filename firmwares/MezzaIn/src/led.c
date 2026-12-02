@@ -3,7 +3,13 @@
 
 #include "led.h"
 #include "zephyr/drivers/gpio.h"
-static bool leds_active[NUM_OF_LEDS] = {false};
+#include <zephyr/sys/atomic.h>
+
+/* Written from led_on()/led_off() (called from the I2C ISR, see i2c-mng.c's
+ * target_write_received()/do_dispatch()) and read from the LED thread's
+ * leds_loop(). atomic_t keeps this ISR-safe (no blocking, unlike a mutex)
+ * while still giving each element well-defined, non-cached access. */
+static atomic_t leds_active[NUM_OF_LEDS];
 
 #define LED_BLUE DT_ALIAS(status_led_blue)
 #define LED_RED DT_ALIAS(status_led_red)
@@ -92,7 +98,7 @@ void led_status(LED_COLOR_t c) {
 
 void leds_loop() {
   for (int i = 0; i < NUM_OF_LEDS; i++) {
-    if (leds_active[i]) {
+    if (atomic_get(&leds_active[i])) {
       charlieplex_show_led(i);
     } else {
       charlieplex_show_led(-1);
@@ -103,13 +109,13 @@ void leds_loop() {
 
 void led_on(int n) {
   if (n < NUM_OF_LEDS) {
-    leds_active[n] = true;
+    atomic_set(&leds_active[n], 1);
   }
 }
 
 void led_off(int n) {
   if (n < NUM_OF_LEDS) {
-    leds_active[n] = false;
+    atomic_set(&leds_active[n], 0);
   }
 }
 

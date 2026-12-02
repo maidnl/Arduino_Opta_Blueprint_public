@@ -17,10 +17,13 @@
 #define ADC_MNG_GOOD_BIT (1UL << 31)
 
 /* Sets up the 8 ADC channels and the 8 "good" signal GPIOs described in the
- * devicetree, then starts the background thread that continuously performs
- * the hardware ADC scan. Returns false if any peripheral fails to
- * initialize. */
+ * devicetree. Returns false if any peripheral fails to initialize. */
 bool adc_mng_setup(void);
+
+/* Performs one hardware scan over all 8 ADC channels, merges in the latest
+ * "good" signal mask, and publishes the result. Meant to be called once
+ * per main-loop iteration, next to adc_mng_poll_good_signals(). */
+void adc_mng_poll(void);
 
 /* Samples all the "good" signal GPIOs and updates the mask that is merged
  * into the next completed ADC measurement set. Meant to be invoked

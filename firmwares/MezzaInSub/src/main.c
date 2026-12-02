@@ -46,10 +46,10 @@ int main(void) {
   int64_t last_toggle = k_uptime_get();
 
   while (1) {
-    /* Continuously refresh the good/not-good state of every channel; the
-     * ADC values themselves are acquired independently, in hardware, by
-     * the acquisition thread started in adc_mng_setup(). */
+    /* Continuously refresh the good/not-good state of every channel and
+     * perform one ADC scan; polled back-to-back so both stay in sync. */
     adc_mng_poll_good_signals();
+    adc_mng_poll();
 
 #if USE_DEBUG_MAIN_LOOP_ALIVE
     int64_t now = k_uptime_get();
@@ -59,12 +59,12 @@ int main(void) {
     }
 #endif
 
-    /* Run as fast as possible: main() is the lowest-priority thread
-     * (CONFIG_MAIN_THREAD_PRIORITY in prj.conf), so the ADC acquisition
-     * thread always preempts it automatically whenever a conversion
-     * completes; no sleep is needed here for it to get CPU time. The
-     * k_yield() is just a no-cost courtesy to any other same-priority
-     * thread that might run here in the future. */
+    /* main() now does all the ADC acquisition itself (adc_mng_poll()),
+     * which blocks for the duration of the hardware conversion, so this
+     * loop is naturally paced by that and no longer needs an artificial
+     * sleep/yield to avoid starving anything else. k_yield() is kept as
+     * a no-cost courtesy to any other same-priority thread that might
+     * run here in the future. */
     k_yield();
   }
   return 0;

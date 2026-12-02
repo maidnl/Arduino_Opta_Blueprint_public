@@ -23,13 +23,6 @@ LOG_MODULE_REGISTER(adc_mng, LOG_LEVEL_INF);
 #define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
 #define ADC_RESOLUTION 12
 
-#define ADC_THREAD_STACK_SIZE 1024
-/* Higher priority (lower number) than the main thread: the acquisition
- * thread blocks on the hardware conversion-complete interrupt while
- * adc_read() is in progress, which is when the lower priority main loop
- * (good-signal polling, LED, SPI housekeeping) actually runs. */
-#define ADC_THREAD_PRIORITY 4
-
 static const struct device *adc_dev = DEVICE_DT_GET(DT_NODELABEL(adc1));
 
 /* "Good" indicator GPIOs, one per ADC channel, active low as per
@@ -46,8 +39,8 @@ static const struct gpio_dt_spec good_gpios[ADC_MNG_NUM_CHANNELS] = {
 };
 
 /* Bitmask of the channels currently reported as "good". Only ever written
- * by adc_mng_poll_good_signals() (main loop) and read by the acquisition
- * thread, so an atomic variable is enough: no mutex required. */
+ * by adc_mng_poll_good_signals() and read by adc_mng_poll(), both called
+ * from main()'s loop, so an atomic variable is enough: no mutex required. */
 static atomic_t good_mask;
 
 /* Raw sample buffer for a single hardware scan across all 8 channels. One
@@ -69,9 +62,6 @@ static const struct adc_sequence sequence = {
 static uint32_t measurements[2][ADC_MNG_NUM_CHANNELS];
 static uint8_t ready_idx;
 static struct k_spinlock meas_lock;
-
-static K_THREAD_STACK_DEFINE(adc_thread_stack, ADC_THREAD_STACK_SIZE);
-static struct k_thread adc_thread_data;
 
 static bool adc_channels_setup(void) {
   if (!device_is_ready(adc_dev)) {
@@ -132,56 +122,46 @@ void adc_mng_get_snapshot(uint32_t out[ADC_MNG_NUM_CHANNELS]) {
   k_spin_unlock(&meas_lock, key);
 }
 
-static void adc_acquisition_thread(void *p1, void *p2, void *p3) {
-  ARG_UNUSED(p1);
-  ARG_UNUSED(p2);
-  ARG_UNUSED(p3);
-
-  while (1) {
-    /* A single adc_read() triggers one hardware scan over all 8 selected
-     * channels; the conversion and channel multiplexing is carried out
-     * entirely by the ADC peripheral while this thread blocks. */
-    int err = adc_read(adc_dev, &sequence);
-    if (err < 0) {
-      LOG_ERR("ADC read failed: %d", err);
-      k_msleep(10);
-      continue;
-    }
-
-    uint32_t mask = atomic_get(&good_mask);
-
-    /* Not yet exposed to readers (adc_mng_get_snapshot() only ever reads
-     * measurements[ready_idx]), so it is safe to fill it in directly,
-     * without a local staging array or holding meas_lock. */
-    uint8_t fill_idx = ready_idx ^ 1;
-
-    for (uint8_t i = 0; i < ADC_MNG_NUM_CHANNELS; i++) {
-      uint32_t value = (uint16_t)raw_samples[i];
-
-      if (mask & BIT(i)) {
-        value |= ADC_MNG_GOOD_BIT;
-      }
-
-      measurements[fill_idx][i] = value;
-    }
-
-    /* Publish the now-complete buffer: this single-word update is the
-     * only part that needs to be mutually exclusive with a concurrent
-     * snapshot read. */
-    k_spinlock_key_t key = k_spin_lock(&meas_lock);
-    ready_idx = fill_idx;
-    k_spin_unlock(&meas_lock, key);
+void adc_mng_poll(void) {
+  /* A single adc_read() triggers one hardware scan over all 8 selected
+   * channels; the conversion and channel multiplexing is carried out
+   * entirely by the ADC peripheral while this call blocks. Called from
+   * main()'s loop, right next to adc_mng_poll_good_signals(), so a failed
+   * scan is simply retried on the next main-loop iteration rather than
+   * looped on here. */
+  int err = adc_read(adc_dev, &sequence);
+  if (err < 0) {
+    LOG_ERR("ADC read failed: %d", err);
+    return;
   }
+
+  uint32_t mask = atomic_get(&good_mask);
+
+  /* Not yet exposed to readers (adc_mng_get_snapshot() only ever reads
+   * measurements[ready_idx]), so it is safe to fill it in directly,
+   * without a local staging array or holding meas_lock. */
+  uint8_t fill_idx = ready_idx ^ 1;
+
+  for (uint8_t i = 0; i < ADC_MNG_NUM_CHANNELS; i++) {
+    uint32_t value = (uint16_t)raw_samples[i];
+
+    if (mask & BIT(i)) {
+      value |= ADC_MNG_GOOD_BIT;
+    }
+    measurements[fill_idx][i] = value;
+  }
+
+  /* Publish the now-complete buffer: this single-word update is the
+   * only part that needs to be mutually exclusive with a concurrent
+   * snapshot read (from the SPI ISR, see adc_mng_get_snapshot()). */
+  k_spinlock_key_t key = k_spin_lock(&meas_lock);
+  ready_idx = fill_idx;
+  k_spin_unlock(&meas_lock, key);
 }
 
 bool adc_mng_setup(void) {
   if (!adc_channels_setup() || !good_gpios_setup()) {
     return false;
   }
-  k_thread_create(&adc_thread_data, adc_thread_stack,
-                  K_THREAD_STACK_SIZEOF(adc_thread_stack),
-                  adc_acquisition_thread, NULL, NULL, NULL, ADC_THREAD_PRIORITY,
-                  0, K_NO_WAIT);
-  k_thread_name_set(&adc_thread_data, "adc_acq");
   return true;
 }

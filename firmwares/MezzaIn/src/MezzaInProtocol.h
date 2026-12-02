@@ -132,6 +132,28 @@
 #define ANS_LEN_GET_ALL_CURRENT (SPI_MNG_NUM_MEASUREMENTS * 4)
 
 /* ######################################################################## */
+/* Current ADC "good signal" status message.                                */
+/* The MSB of every SPI word reported by MezzaInSub (see SPI_MNG_GOOD_BIT)
+ * flags whether the related current channel's measurement is trustworthy.
+ * Whenever it is not, GET (ALL) CURRENT ADC / GET (ALL) CURRENT force the
+ * raw/physical value to its maximum (0xFFFF / the float this maps to, see
+ * current_adc_raw_value() in bp-msg-table.c) instead of returning a
+ * meaningless sample; this message lets the controller also retrieve the
+ * per-channel good/not-good flags directly.                                */
+/* ######################################################################## */
+
+/* msg get current adc good status (GET): no payload. Brand new message, not
+ * handled by any legacy Opta expansion. */
+#define ARG_GET_CURRENT_ADC_GOOD_STATUS 0x47
+#define LEN_GET_CURRENT_ADC_GOOD_STATUS 0
+
+/* answer get current adc good status: payload is a single byte bit mask,
+ * bit i = channel i (of the SPI_MNG_NUM_MEASUREMENTS current channels),
+ * 1 = signal good, 0 = signal not good. */
+#define ANS_ARG_GET_CURRENT_ADC_GOOD_STATUS ARG_GET_CURRENT_ADC_GOOD_STATUS
+#define ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS 1
+
+/* ######################################################################## */
 /* Digital input (threshold on the voltage ADC channels) messages.          */
 /* ######################################################################## */
 

@@ -91,6 +91,20 @@
 #define ANS_LEN_GET_ALL_CURRENT (MEZZA_IN_CURRENT_IN_NUM * 4)
 
 /* ######################################################################## */
+/* Current ADC "good signal" status message: new ARG, no OptaDigital/
+ * OptaAnalog equivalent exists. Answer is a single byte bit mask, bit i =
+ * channel i, 1 = signal good, 0 = signal not good (MEZZA_IN_CURRENT_IN_NUM
+ * channels). When a channel's signal is not good, GET (ALL) CURRENT ADC /
+ * GET (ALL) CURRENT already report that channel's raw/physical value
+ * forced to its maximum (0xFFFF / the corresponding float) instead.       */
+/* ######################################################################## */
+
+#define ARG_GET_CURRENT_ADC_GOOD_STATUS 0x47
+#define LEN_GET_CURRENT_ADC_GOOD_STATUS 0
+#define ANS_ARG_GET_CURRENT_ADC_GOOD_STATUS ARG_GET_CURRENT_ADC_GOOD_STATUS
+#define ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS 1
+
+/* ######################################################################## */
 /* Digital input (threshold on the voltage ADC channels) messages.          */
 /* ######################################################################## */
 

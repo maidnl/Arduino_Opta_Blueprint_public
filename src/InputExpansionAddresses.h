@@ -113,4 +113,8 @@
  * SET LED */
 #define ADD_LED_STATUS (INPUT_EXPANSION_ADDRESS + 102)
 
+/* current ADC "good signal" status, MEZZA_IN_CURRENT_IN_NUM bits (bit i =
+ * channel i, 1 = signal good) - see GET CURRENT ADC GOOD STATUS */
+#define ADD_CURRENT_ADC_GOOD_STATUS (INPUT_EXPANSION_ADDRESS + 103)
+
 #endif

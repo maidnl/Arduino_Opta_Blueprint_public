@@ -306,6 +306,31 @@ bool InputExpansion::parse_ans_get_all_current() {
 }
 
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
+
+uint8_t InputExpansion::msg_get_current_adc_good_status() {
+  if (ctrl != nullptr) {
+    return prepareGetMsg(ctrl->getTxBuffer(), ARG_GET_CURRENT_ADC_GOOD_STATUS,
+                         LEN_GET_CURRENT_ADC_GOOD_STATUS);
+  }
+  return 0;
+}
+
+/* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
+
+bool InputExpansion::parse_ans_get_current_adc_good_status() {
+  if (ctrl != nullptr) {
+    if (checkAnsGetReceived(ctrl->getRxBuffer(),
+                            ANS_ARG_GET_CURRENT_ADC_GOOD_STATUS,
+                            ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS)) {
+      iregs[ADD_CURRENT_ADC_GOOD_STATUS] =
+          ctrl->getRx(BP_PAYLOAD_START_POS);
+      return true;
+    }
+  }
+  return false;
+}
+
+/* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 /* -------------------------------- digital input ------------------------- */
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
@@ -434,6 +459,10 @@ void InputExpansion::init_msg_table() {
       {GET_ALL_CURRENT_INPUT, [this]() { return msg_get_all_current(); },
        [this]() { return parse_ans_get_all_current(); },
        getExpectedAnsLen(ANS_LEN_GET_ALL_CURRENT)},
+      {GET_CURRENT_ADC_GOOD_STATUS,
+       [this]() { return msg_get_current_adc_good_status(); },
+       [this]() { return parse_ans_get_current_adc_good_status(); },
+       getExpectedAnsLen(ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS)},
       {GET_DIGITAL_INPUT, [this]() { return msg_get_all_digital_input(); },
        [this]() { return parse_ans_get_all_digital_input(); },
        getExpectedAnsLen(ANS_LEN_GET_ALL_DIGITAL_INPUTS)},
@@ -550,6 +579,24 @@ float InputExpansion::pinCurrent(int channel, bool update /* = true */) {
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
 void InputExpansion::updateCurrentInputs() { execute(GET_ALL_CURRENT_INPUT); }
+
+/* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
+
+bool InputExpansion::currentAdcIsGood(int channel, bool update /* = true */) {
+  if (channel >= 0 && channel < MEZZA_IN_CURRENT_IN_NUM) {
+    if (update) {
+      updateCurrentAdcGoodStatus();
+    }
+    return (iregs[ADD_CURRENT_ADC_GOOD_STATUS] & (1 << channel)) != 0;
+  }
+  return false;
+}
+
+/* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
+
+void InputExpansion::updateCurrentAdcGoodStatus() {
+  execute(GET_CURRENT_ADC_GOOD_STATUS);
+}
 
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 

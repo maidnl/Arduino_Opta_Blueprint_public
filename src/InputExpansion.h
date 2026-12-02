@@ -71,6 +71,11 @@ protected:
   uint8_t msg_get_all_current();
   bool parse_ans_get_all_current();
 
+  /* current ADC "good signal" status, all channels packed into 1 byte
+   * (GET) */
+  uint8_t msg_get_current_adc_good_status();
+  bool parse_ans_get_current_adc_good_status();
+
   /* digital input, derived from a threshold on the voltage channels */
   uint8_t msg_get_digital_input();
   bool parse_ans_get_digital_input();
@@ -133,6 +138,19 @@ public:
   /* get the physical current, in milliampere, of every channel in 1 single
    * I2C transaction */
   void updateCurrentInputs();
+
+  /* get whether a current channel's measurement is trustworthy: when the
+   * related "good" signal is not asserted, currentAdcRead()/pinCurrent()
+   * report the maximum possible value (0xFFFF raw, the corresponding
+   * physical value) instead of a meaningless sample, see
+   * MezzaInProtocol.h's ARG_GET_CURRENT_ADC_GOOD_STATUS.
+   * if update is true an actual i2c communication is performed to get the
+   * status of every channel from the expansion (they all come back in 1
+   * single I2C transaction), otherwise the last updated value is used */
+  bool currentAdcIsGood(int channel, bool update = true);
+  /* get the status of every current channel's "good" signal in 1 single
+   * I2C transaction */
+  void updateCurrentAdcGoodStatus();
 
   /* get the status of a digital input (threshold on the voltage channel)
    * if update is false the status is read from a local variable which may

@@ -55,5 +55,6 @@
 #define GET_ALL_CURRENT_INPUT 27        // Input
 #define GET_SINGLE_DIGITAL_INPUT 28     // Input
 #define SET_DIGITAL_INPUT_THRESHOLD 29  // Input
+#define GET_CURRENT_ADC_GOOD_STATUS 30  // Input
 
 #endif

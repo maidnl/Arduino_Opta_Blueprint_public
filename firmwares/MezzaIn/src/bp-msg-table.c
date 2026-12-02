@@ -107,11 +107,25 @@ static int handle_get_all_voltage_adc(const uint8_t *rx, uint8_t *ans_payload) {
   return ANS_LEN_GET_ALL_VOLTAGE_ADC;
 }
 
+/* Extracts the 16 bit raw ADC/current reading out of a SPI measurement
+ * word: SPI_MNG_GOOD_BIT (bit 31) is not part of the measurement, it only
+ * flags whether the related "good" signal is asserted. When it is not, the
+ * sample itself is meaningless, so the maximum possible raw value (0xFFFF)
+ * is returned instead of the lower 16 bits, which both GET (ALL) CURRENT
+ * ADC and GET (ALL) CURRENT (via the same forced raw value) then report. */
+static uint16_t current_adc_raw_value(uint32_t sample) {
+  if (!(sample & SPI_MNG_GOOD_BIT)) {
+    return 0xFFFF;
+  }
+  return (uint16_t)sample;
+}
+
 /* GET CURRENT ADC: return the 16 bit raw ADC/current reading of a single
  * channel (as received from MezzaInSub over SPI, see spi-mng.h), selected
  * by its index in the rx payload (clamped to [0, SPI_MNG_NUM_MEASUREMENTS),
  * mirroring the legacy OptaDigital GET ANALOG INPUT handling of an
- * out-of-range channel). */
+ * out-of-range channel). Forced to 0xFFFF when the channel's "good" signal
+ * is not asserted, see current_adc_raw_value(). */
 static int handle_get_current_adc(const uint8_t *rx, uint8_t *ans_payload) {
   uint8_t channel = rx[BP_PAYLOAD_START_POS];
   if (channel >= SPI_MNG_NUM_MEASUREMENTS) {
@@ -121,14 +135,16 @@ static int handle_get_current_adc(const uint8_t *rx, uint8_t *ans_payload) {
   uint32_t snapshot[SPI_MNG_NUM_MEASUREMENTS];
   spi_mng_get_snapshot(snapshot);
 
-  uint16_t value = (uint16_t)snapshot[channel];
+  uint16_t value = current_adc_raw_value(snapshot[channel]);
   ans_payload[0] = (uint8_t)(value & 0xFF);
   ans_payload[1] = (uint8_t)((value >> 8) & 0xFF);
   return ANS_LEN_GET_CURRENT_ADC;
 }
 
 /* GET ALL CURRENT ADC: return the 16 bit raw ADC/current reading of every
- * channel, in the same order returned by spi_mng_get_snapshot(). */
+ * channel, in the same order returned by spi_mng_get_snapshot(). Forced to
+ * 0xFFFF for channels whose "good" signal is not asserted, see
+ * current_adc_raw_value(). */
 static int handle_get_all_current_adc(const uint8_t *rx, uint8_t *ans_payload) {
   ARG_UNUSED(rx);
 
@@ -136,7 +152,7 @@ static int handle_get_all_current_adc(const uint8_t *rx, uint8_t *ans_payload) {
   spi_mng_get_snapshot(snapshot);
 
   for (int i = 0; i < SPI_MNG_NUM_MEASUREMENTS; i++) {
-    uint16_t value = (uint16_t)snapshot[i];
+    uint16_t value = current_adc_raw_value(snapshot[i]);
     ans_payload[2 * i] = (uint8_t)(value & 0xFF);
     ans_payload[2 * i + 1] = (uint8_t)((value >> 8) & 0xFF);
   }
@@ -190,7 +206,9 @@ static int handle_get_all_voltage(const uint8_t *rx, uint8_t *ans_payload) {
  * selected by its index in the rx payload (clamped to
  * [0, SPI_MNG_NUM_MEASUREMENTS)). Mirrors OptaAnalog's GET RTD answer
  * layout: the requested channel is echoed back followed by the float
- * value. */
+ * value. Derived from the forced raw value (see current_adc_raw_value()),
+ * so a channel whose "good" signal is not asserted reports the maximum
+ * physical current instead of a meaningless reading. */
 static int handle_get_current(const uint8_t *rx, uint8_t *ans_payload) {
   uint8_t channel = rx[BP_PAYLOAD_START_POS];
   if (channel >= SPI_MNG_NUM_MEASUREMENTS) {
@@ -201,7 +219,8 @@ static int handle_get_current(const uint8_t *rx, uint8_t *ans_payload) {
   spi_mng_get_snapshot(snapshot);
 
   Float_u current;
-  current.value = (float)snapshot[channel] / MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
+  current.value = (float)current_adc_raw_value(snapshot[channel]) /
+                  MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
 
   ans_payload[ANS_GET_CURRENT_CHANNEL_POS] = channel;
   for (int i = 0; i < 4; i++) {
@@ -212,7 +231,9 @@ static int handle_get_current(const uint8_t *rx, uint8_t *ans_payload) {
 
 /* GET ALL CURRENT: return the physical current (milliampere, IEEE-754
  * float) of every channel, in the same order returned by
- * spi_mng_get_snapshot(). */
+ * spi_mng_get_snapshot(). Derived from the forced raw value (see
+ * current_adc_raw_value()) for channels whose "good" signal is not
+ * asserted. */
 static int handle_get_all_current(const uint8_t *rx, uint8_t *ans_payload) {
   ARG_UNUSED(rx);
 
@@ -221,12 +242,33 @@ static int handle_get_all_current(const uint8_t *rx, uint8_t *ans_payload) {
 
   for (int i = 0; i < SPI_MNG_NUM_MEASUREMENTS; i++) {
     Float_u current;
-    current.value = (float)snapshot[i] / MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
+    current.value = (float)current_adc_raw_value(snapshot[i]) /
+                    MEZZAIN_CURRENT_ADC_TO_MA_DIVISOR;
     for (int b = 0; b < 4; b++) {
       ans_payload[4 * i + b] = current.bytes[b];
     }
   }
   return ANS_LEN_GET_ALL_CURRENT;
+}
+
+/* GET CURRENT ADC GOOD STATUS: return a single byte bit mask (bit i =
+ * channel i, 1 = signal good, 0 = signal not good) built from
+ * SPI_MNG_GOOD_BIT of every current channel's latest SPI measurement. */
+static int handle_get_current_adc_good_status(const uint8_t *rx,
+                                              uint8_t *ans_payload) {
+  ARG_UNUSED(rx);
+
+  uint32_t snapshot[SPI_MNG_NUM_MEASUREMENTS];
+  spi_mng_get_snapshot(snapshot);
+
+  uint8_t mask = 0;
+  for (int i = 0; i < SPI_MNG_NUM_MEASUREMENTS; i++) {
+    if (snapshot[i] & SPI_MNG_GOOD_BIT) {
+      mask |= (1 << i);
+    }
+  }
+  ans_payload[0] = mask;
+  return ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS;
 }
 
 /* GET ALL DIGITAL INPUTS: return a 16 bit mask (bit i = channel i, 1 =
@@ -325,6 +367,7 @@ enum {
   FN_GET_ALL_VOLTAGE,
   FN_GET_CURRENT,
   FN_GET_ALL_CURRENT,
+  FN_GET_CURRENT_ADC_GOOD_STATUS,
   FN_GET_ALL_DIGITAL_INPUTS,
   FN_GET_DIGITAL_INPUT,
   FN_SET_DIGITAL_INPUT_THRESHOLD,
@@ -343,6 +386,7 @@ const bp_msg_fn bp_fn_table[] = {
     [FN_GET_ALL_VOLTAGE] = handle_get_all_voltage,
     [FN_GET_CURRENT] = handle_get_current,
     [FN_GET_ALL_CURRENT] = handle_get_all_current,
+    [FN_GET_CURRENT_ADC_GOOD_STATUS] = handle_get_current_adc_good_status,
     [FN_GET_ALL_DIGITAL_INPUTS] = handle_get_all_digital_inputs,
     [FN_GET_DIGITAL_INPUT] = handle_get_digital_input,
     [FN_SET_DIGITAL_INPUT_THRESHOLD] = handle_set_digital_input_threshold,
@@ -362,6 +406,7 @@ enum {
   ANS_GET_ALL_VOLTAGE,
   ANS_GET_CURRENT,
   ANS_GET_ALL_CURRENT,
+  ANS_GET_CURRENT_ADC_GOOD_STATUS,
   ANS_GET_ALL_DIGITAL_INPUTS,
   ANS_GET_DIGITAL_INPUT,
   ANS_SET_LED,
@@ -384,6 +429,9 @@ const struct bp_ans_entry bp_ans_table[] = {
     [ANS_GET_CURRENT] = {BP_ANS_GET, ANS_ARG_GET_CURRENT, ANS_LEN_GET_CURRENT},
     [ANS_GET_ALL_CURRENT] = {BP_ANS_GET, ANS_ARG_GET_ALL_CURRENT,
                              ANS_LEN_GET_ALL_CURRENT},
+    [ANS_GET_CURRENT_ADC_GOOD_STATUS] =
+        {BP_ANS_GET, ANS_ARG_GET_CURRENT_ADC_GOOD_STATUS,
+         ANS_LEN_GET_CURRENT_ADC_GOOD_STATUS},
     [ANS_GET_ALL_DIGITAL_INPUTS] = {BP_ANS_GET, ANS_ARG_GET_ALL_DIGITAL_INPUTS,
                                     ANS_LEN_GET_ALL_DIGITAL_INPUTS},
     [ANS_GET_DIGITAL_INPUT] = {BP_ANS_GET, ANS_ARG_GET_DIGITAL_INPUT,
@@ -414,6 +462,9 @@ const struct bp_rx_entry bp_rx_table[] = {
      FN_GET_CURRENT},
     {BP_CMD_GET, ARG_GET_ALL_CURRENT, LEN_GET_ALL_CURRENT, ANS_GET_ALL_CURRENT,
      FN_GET_ALL_CURRENT},
+    {BP_CMD_GET, ARG_GET_CURRENT_ADC_GOOD_STATUS,
+     LEN_GET_CURRENT_ADC_GOOD_STATUS, ANS_GET_CURRENT_ADC_GOOD_STATUS,
+     FN_GET_CURRENT_ADC_GOOD_STATUS},
     {BP_CMD_GET, ARG_GET_ALL_DIGITAL_INPUTS, LEN_GET_ALL_DIGITAL_INPUTS,
      ANS_GET_ALL_DIGITAL_INPUTS, FN_GET_ALL_DIGITAL_INPUTS},
     {BP_CMD_GET, ARG_GET_DIGITAL_INPUT, LEN_GET_DIGITAL_INPUT,

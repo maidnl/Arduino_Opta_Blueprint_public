@@ -15,6 +15,12 @@
  * ADC_MNG_NUM_CHANNELS on the MezzaInSub side. */
 #define SPI_MNG_NUM_MEASUREMENTS 8
 
+/* Most significant bit of each measurement word reports the state of the
+ * related "good" signal: 1 = signal good, 0 = signal not good. Mirrors
+ * MezzaInSub's ADC_MNG_GOOD_BIT (see firmwares/MezzaInSub/src/adc-mng.h),
+ * which is where this bit is actually set. */
+#define SPI_MNG_GOOD_BIT (1UL << 31)
+
 bool spi_setup();
 bool spi_tx();
 

@@ -22,7 +22,7 @@ static const struct spi_config spi_cfg = {
      * value, even in peripheral mode; a frequency of 0 makes that lookup
      * fail with -EINVAL. Match the controller's configured frequency. */
     .frequency = 1000000,
-    .peripheral = 0, /* Replaces the deprecated .slave field */
+    .peripheral = 0,
 };
 
 BUILD_ASSERT(SPI_BUFFER_SIZE >= ADC_MNG_NUM_CHANNELS * sizeof(uint32_t),
@@ -36,7 +36,6 @@ static uint8_t rx_data[SPI_BUFFER_SIZE] = {0};
  * the front of the reply sent on the next SPI transaction. */
 static void spi_fill_reply_with_measurements(void) {
   uint32_t snapshot[ADC_MNG_NUM_CHANNELS];
-
   adc_mng_get_snapshot(snapshot);
   memcpy(tx_data, snapshot, sizeof(snapshot));
 }
@@ -47,36 +46,20 @@ static const struct spi_buf rx_buf = {.buf = rx_data, .len = SPI_BUFFER_SIZE};
 static const struct spi_buf_set tx_bufs = {.buffers = &tx_buf, .count = 1};
 static const struct spi_buf_set rx_bufs = {.buffers = &rx_buf, .count = 1};
 
-/* 4. Define the Callback Function */
 static void spi_transfer_cb(const struct device *dev, int result,
                             void *userdata) {
+  /* No LOG_/printk calls here: this callback runs directly from the SPI
+   * interrupt handler (the Zephyr SPI context calls the async completion
+   * callback straight from spi_stm32_isr() */
   if (result == 0) {
-    LOG_INF("Transfer Complete! Received: %02X %02X %02X %02X", rx_data[0],
-            rx_data[1], rx_data[2], rx_data[3]);
-
-    /* Update the reply content before re-arming, so the next transfer
-     * sends it (updating it after arming would make the reply lag by one
-     * transaction). */
     spi_fill_reply_with_measurements();
-  } else {
-    /* Do NOT return here without re-arming below: a failed transfer (e.g.
-     * a transient bus error such as a slave-side FIFO underrun/overrun)
-     * must not permanently stop listening, otherwise the controller side
-     * is left talking to a peripheral that never answers again. */
-    LOG_ERR("SPI Transfer failed with error: %d", result);
   }
 
   /* Re-arm the SPI peripheral to listen for the next transaction,
    * whether or not the previous one succeeded. */
-  int err = spi_transceive_cb(dev, &spi_cfg, &tx_bufs, &rx_bufs,
-                              spi_transfer_cb, NULL);
-
-  if (err < 0) {
-    LOG_ERR("Failed to re-arm SPI: %d", err);
-  }
+  spi_transceive_cb(dev, &spi_cfg, &tx_bufs, &rx_bufs, spi_transfer_cb, NULL);
 }
 
-/* 5. Main Initialization */
 bool spi_target_setup(void) {
   bool rv = true;
 
@@ -87,8 +70,6 @@ bool spi_target_setup(void) {
 
   LOG_INF("Starting SPI Peripheral non-blocking listener...");
 
-  /* Populate the reply with the first available measurement set before
-   * arming the very first transaction. */
   spi_fill_reply_with_measurements();
 
   /* Arm the DMA controller for the very first transaction */

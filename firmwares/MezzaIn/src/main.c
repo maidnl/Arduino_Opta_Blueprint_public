@@ -10,6 +10,7 @@
 #include "i2c-mng.h"
 #include "led.h"
 #include "spi-mng.h"
+#include "sub-log-bridge.h"
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -21,6 +22,7 @@ LOG_MODULE_REGISTER(mezza_in);
 #define ERR_SPI_INITIALIZATION (1 << 2)
 #define ERR_ADC_INITIALIZATION (1 << 3)
 #define ERR_DETECT_INITIALIZATION (1 << 4)
+#define ERR_SUB_LOG_BRIDGE_INITIALIZATION (1 << 5)
 
 static int err_setup = 0;
 static bool i2c_reset_requested = false;
@@ -52,6 +54,10 @@ uint32_t setup() {
 
   if (!detect_setup()) {
     rv |= ERR_DETECT_INITIALIZATION;
+  }
+
+  if (!sub_log_bridge_setup()) {
+    rv |= ERR_SUB_LOG_BRIDGE_INITIALIZATION;
   }
 
   return rv;

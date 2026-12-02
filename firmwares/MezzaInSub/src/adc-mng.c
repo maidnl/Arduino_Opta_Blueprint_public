@@ -5,6 +5,7 @@
  */
 
 #include "adc-mng.h"
+#include "zephyr/sleep.h"
 
 #include <string.h>
 
@@ -67,7 +68,7 @@ static const struct adc_sequence sequence = {
  * swap / snapshot copy below, never the (slow) ADC acquisition itself. */
 static uint32_t measurements[2][ADC_MNG_NUM_CHANNELS];
 static uint8_t ready_idx;
-static struct k_mutex meas_lock;
+static struct k_spinlock meas_lock;
 
 static K_THREAD_STACK_DEFINE(adc_thread_stack, ADC_THREAD_STACK_SIZE);
 static struct k_thread adc_thread_data;
@@ -126,9 +127,9 @@ void adc_mng_poll_good_signals(void) {
 }
 
 void adc_mng_get_snapshot(uint32_t out[ADC_MNG_NUM_CHANNELS]) {
-  k_mutex_lock(&meas_lock, K_FOREVER);
+  k_spinlock_key_t key = k_spin_lock(&meas_lock);
   memcpy(out, measurements[ready_idx], sizeof(measurements[ready_idx]));
-  k_mutex_unlock(&meas_lock);
+  k_spin_unlock(&meas_lock, key);
 }
 
 static void adc_acquisition_thread(void *p1, void *p2, void *p3) {
@@ -167,24 +168,20 @@ static void adc_acquisition_thread(void *p1, void *p2, void *p3) {
     /* Publish the now-complete buffer: this single-word update is the
      * only part that needs to be mutually exclusive with a concurrent
      * snapshot read. */
-    k_mutex_lock(&meas_lock, K_FOREVER);
+    k_spinlock_key_t key = k_spin_lock(&meas_lock);
     ready_idx = fill_idx;
-    k_mutex_unlock(&meas_lock);
+    k_spin_unlock(&meas_lock, key);
   }
 }
 
 bool adc_mng_setup(void) {
-  k_mutex_init(&meas_lock);
-
   if (!adc_channels_setup() || !good_gpios_setup()) {
     return false;
   }
-
   k_thread_create(&adc_thread_data, adc_thread_stack,
                   K_THREAD_STACK_SIZEOF(adc_thread_stack),
-                  adc_acquisition_thread, NULL, NULL, NULL,
-                  ADC_THREAD_PRIORITY, 0, K_NO_WAIT);
+                  adc_acquisition_thread, NULL, NULL, NULL, ADC_THREAD_PRIORITY,
+                  0, K_NO_WAIT);
   k_thread_name_set(&adc_thread_data, "adc_acq");
-
   return true;
 }

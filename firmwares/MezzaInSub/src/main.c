@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
+
+#define USE_DEBUG_MAIN_LOOP_ALIVE 0
+
 /* 1000 msec = 1 sec */
 #define SLEEP_TIME_MS 1000
 
@@ -48,17 +51,13 @@ int main(void) {
      * the acquisition thread started in adc_mng_setup(). */
     adc_mng_poll_good_signals();
 
+#if USE_DEBUG_MAIN_LOOP_ALIVE
     int64_t now = k_uptime_get();
     if ((now - last_toggle) >= SLEEP_TIME_MS) {
-      ret = gpio_pin_toggle_dt(&led);
-      if (ret < 0) {
-        return 0;
-      }
-
-      led_state = !led_state;
-      printf("LED state: %s\n", led_state ? "ON" : "OFF");
+      printk("[SUB]: main loop alive\n");
       last_toggle = now;
     }
+#endif
 
     /* Run as fast as possible: main() is the lowest-priority thread
      * (CONFIG_MAIN_THREAD_PRIORITY in prj.conf), so the ADC acquisition

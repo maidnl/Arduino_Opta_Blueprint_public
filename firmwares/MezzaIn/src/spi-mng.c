@@ -60,27 +60,18 @@ bool spi_tx() {
   int ret = spi_transceive(spi_dev, &spi_cfg, &tx_bufs, &rx_bufs);
 
   if (ret == 0) {
-    LOG_INF("Transfer complete. Received: %s", rx_buffer);
-
-    /* Not yet exposed to readers (spi_mng_get_snapshot() only ever reads
-     * current_measurement_raw[ready_idx]), so it is safe to fill it in
-     * directly, without a local staging array or holding meas_lock. */
+    /* change the filling buffer */
     uint8_t fill_idx = ready_idx ^ 1;
-
-    /* The first SPI_MNG_NUM_MEASUREMENTS words of the reply are the ADC
-     * measurements sent by MezzaInSub. */
+    /* fill the buffer */
     memcpy(current_measurement_raw[fill_idx], rx_buffer,
            sizeof(current_measurement_raw[fill_idx]));
-
-    /* Publish the now-complete buffer: this single-word update is the
-     * only part that needs to be mutually exclusive with a concurrent
-     * snapshot read. */
+    /* publish newly acquired measurement */
     k_mutex_lock(&meas_lock, K_FOREVER);
     ready_idx = fill_idx;
     k_mutex_unlock(&meas_lock);
   } else {
     rv = false;
-    LOG_ERR("SPI transceive error: %d", ret);
+    LOG_ERR("[main] SPI transceive error: %d", ret);
   }
   return rv;
 }

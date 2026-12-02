@@ -31,7 +31,9 @@ void adc_mng_poll_good_signals(void);
 /* Copies the latest complete set of measurements (ADC value in the lower
  * bits, good flag in the MSB) into out[ADC_MNG_NUM_CHANNELS]. Can be called
  * safely at any time, including while a new measurement is being
- * acquired. */
+ * acquired, and from ISR context (e.g. from the SPI transfer-complete
+ * callback, which the Zephyr STM32 SPI driver invokes directly from its
+ * interrupt handler). */
 void adc_mng_get_snapshot(uint32_t out[ADC_MNG_NUM_CHANNELS]);
 
 #endif

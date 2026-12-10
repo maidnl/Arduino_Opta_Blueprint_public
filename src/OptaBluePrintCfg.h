@@ -23,6 +23,9 @@
 /* MezzaIn-based input expansion (firmwares/MezzaIn), a different but
  * Blueprint-compatible project: deliberately not named EXPANSION_OPTA_*. */
 #define EXPANSION_MEZZA_IN (6)
+/* MezzaOut-based output expansion (firmwares/MezzaOut), same rationale as
+ * EXPANSION_MEZZA_IN above. */
+#define EXPANSION_MEZZA_OUT (7)
 
 typedef union float_union {
   float value;
